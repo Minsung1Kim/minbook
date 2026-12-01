@@ -80,6 +80,15 @@ export interface ExtractedChartState {
   accountBalance?: number | null;
   openPnlDollars?: number | null;
   candleOHLC?: { open: number; high: number; low: number; close: number } | null;
+  visualSummary?: string | null;
+  stratPatternRead?: string | null;
+  priceLocation?:
+    | "TRENDING_UP"
+    | "TRENDING_DOWN"
+    | "RANGE_BOUND"
+    | "AT_SUPPORT"
+    | "AT_RESISTANCE"
+    | "UNKNOWN";
 }
 
 export interface ScalpAccountProfile {

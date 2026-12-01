@@ -8,7 +8,6 @@ import { useTimezone } from "@/context/TimezoneContext";
 import { MarkdownMessage } from "@/components/chat/MarkdownMessage";
 import {
   ChatMarketContextSnapshot,
-  ChatModePreference,
   ChatThreadSummary,
   MarketStalenessBadge,
   StratUIMessage,
@@ -35,8 +34,6 @@ import {
   KeyRound,
   ExternalLink,
   FileUp,
-  Zap,
-  BookOpen,
 } from "lucide-react";
 
 interface StagedAttachment {
@@ -52,9 +49,9 @@ interface StagedAttachment {
 
 const STARTER_PROMPTS = [
   {
-    title: "Predict live chart (Bias / Retrace / TPs)",
+    title: "Break down my chart (what to expect & watch out for)",
     prompt:
-      "Read this screenshot to catch up to live price. Keep it short and list: Bias, Areas of Retracement, TPs, When to go Break Even & Partials vs Full TP, Things to Be Wary Of, and end with a TL;DR.",
+      "Break down this chart in plain English: what's the bias, what to expect next (upside vs downside), key levels/targets, gameplan, and what to be careful for. End with a TL;DR.",
   },
   {
     title: "Break down Strat setup",
@@ -109,7 +106,27 @@ function getMessageText(message: StratUIMessage): string {
     .filter((p): p is { type: "text"; text: string } => p.type === "text")
     .map((p) => p.text)
     .join("\n")
+    .replace(/<!--QUANT_MATH_START-->\n?/g, "\n### Quant Math\n")
+    .replace(/\n?<!--QUANT_MATH_END-->/g, "")
     .trim();
+}
+
+function mergeConsecutiveTextParts(
+  parts: StratUIMessage["parts"]
+): StratUIMessage["parts"] {
+  const merged: StratUIMessage["parts"] = [];
+  for (const part of parts) {
+    const prev = merged[merged.length - 1];
+    if (part.type === "text" && prev && prev.type === "text") {
+      merged[merged.length - 1] = {
+        ...prev,
+        text: `${prev.text}${prev.text && part.text ? "\n" : ""}${part.text}`,
+      };
+    } else {
+      merged.push(part);
+    }
+  }
+  return merged;
 }
 
 export function ChatWorkspace() {
@@ -118,7 +135,6 @@ export function ChatWorkspace() {
   const [selectedInstrument, setSelectedInstrument] = useState<"NQ" | "MNQ">("NQ");
   const [accountDrawdownMode, setAccountDrawdownMode] =
     useState<AccountDrawdownMode>("INTRADAY_UNREALIZED");
-  const [chatModePref, setChatModePref] = useState<ChatModePreference>("AUTO");
 
   // Trade Journal Import State
   const [journalStats, setJournalStats] = useState<{
@@ -182,14 +198,6 @@ export function ChatWorkspace() {
         savedMode === "CASH_LIVE"
       ) {
         setAccountDrawdownMode(savedMode);
-      }
-      const savedChatMode = window.localStorage.getItem("minbook_chat_mode");
-      if (
-        savedChatMode === "LIVE_SCALP" ||
-        savedChatMode === "DEEP_DIVE" ||
-        savedChatMode === "AUTO"
-      ) {
-        setChatModePref(savedChatMode);
       }
 
       try {
@@ -667,7 +675,7 @@ export function ChatWorkspace() {
 
     const finalText =
       textToSend ||
-      "Read this screenshot to catch up to live price. Keep it concise: give me Bias, Areas of Retracement, TPs, When to go Break Even & Partials vs Full TP, Things to Be Wary Of, and end with a TL;DR.";
+      "Break down this chart: what's the bias, what to expect next, key levels/targets, gameplan, and what to be careful for. End with a TL;DR.";
 
     let threadId = activeThreadIdRef.current;
     if (!threadId) {
@@ -717,7 +725,6 @@ export function ChatWorkspace() {
           threadId,
           symbol: selectedInstrument,
           accountDrawdownMode,
-          chatMode: chatModePref,
           attachmentPaths,
         },
       }
@@ -732,11 +739,10 @@ export function ChatWorkspace() {
           threadId: activeThreadIdRef.current,
           symbol: selectedInstrument,
           accountDrawdownMode,
-          chatMode: chatModePref,
         },
       });
     },
-    [accountDrawdownMode, chatModePref, regenerate, selectedInstrument]
+    [accountDrawdownMode, regenerate, selectedInstrument]
   );
 
   const handleCopyMessage = async (msg: StratUIMessage) => {
@@ -1063,67 +1069,6 @@ export function ChatWorkspace() {
                 <option value="CASH_LIVE">Live Cash</option>
               </select>
 
-              {/* Auto / Quick Scalp / Deep Dive Toggle */}
-              <div
-                className="inline-flex rounded border border-zinc-800 bg-zinc-950 p-0.5"
-                role="group"
-                aria-label="Chat response mode"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatModePref("AUTO");
-                    if (typeof window !== "undefined") {
-                      window.localStorage.setItem("minbook_chat_mode", "AUTO");
-                    }
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
-                    chatModePref === "AUTO"
-                      ? "bg-zinc-800 text-zinc-100 border border-zinc-700"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                  title="Auto: Quick Scalp during 09:20–16:00 ET for chart setups; conversational Assistant / Deep Dive for questions & after-hours"
-                >
-                  Auto
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatModePref("LIVE_SCALP");
-                    if (typeof window !== "undefined") {
-                      window.localStorage.setItem("minbook_chat_mode", "LIVE_SCALP");
-                    }
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-mono flex items-center space-x-1 transition-colors ${
-                    chatModePref === "LIVE_SCALP"
-                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                  title="Hot Path: Low-latency 5-line Scalper Card (thinking off)"
-                >
-                  <Zap className="w-3 h-3" />
-                  <span>Quick Scalp</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatModePref("DEEP_DIVE");
-                    if (typeof window !== "undefined") {
-                      window.localStorage.setItem("minbook_chat_mode", "DEEP_DIVE");
-                    }
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-mono flex items-center space-x-1 transition-colors ${
-                    chatModePref === "DEEP_DIVE"
-                      ? "bg-zinc-800 text-zinc-100 border border-zinc-700"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                  title="Cold Path: Multi-paragraph breakdown & post-session review"
-                >
-                  <BookOpen className="w-3 h-3" />
-                  <span>Deep Dive</span>
-                </button>
-              </div>
-
               {/* Import Trade Journal (PDF / JSON / CSV) */}
               <input
                 ref={journalFileInputRef}
@@ -1333,10 +1278,13 @@ export function ChatWorkspace() {
                 </div>
               </div>
             ) : (
-              <div className="max-w-3xl mx-auto space-y-4">
+              <div className="max-w-3xl mx-auto space-y-5">
                 {messages.map((message) => {
                   const isUser = message.role === "user";
                   const isLatestAssistant = message.id === lastAssistantMsgId;
+                  const displayParts = isUser
+                    ? message.parts
+                    : mergeConsecutiveTextParts(message.parts);
 
                   return (
                     <div
@@ -1346,13 +1294,13 @@ export function ChatWorkspace() {
                       <div
                         className={`w-full ${
                           isUser ? "max-w-[85%] sm:max-w-[75%]" : "max-w-full"
-                        } rounded-lg border px-4 py-3 ${
+                        } rounded-lg border ${
                           isUser
-                            ? "bg-zinc-900/90 border-zinc-700/80 text-zinc-100"
-                            : "bg-[#111113] border-zinc-800/80 text-zinc-200"
+                            ? "px-4 py-3 bg-zinc-900/90 border-zinc-700/80 text-zinc-100"
+                            : "px-4 sm:px-5 py-3.5 sm:py-4 bg-[#111113] border-zinc-800/80 text-zinc-200"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex items-center justify-between gap-2 mb-2">
                           <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
                             {isUser ? "You" : "MinBook AI"}
                           </span>
@@ -1389,8 +1337,8 @@ export function ChatWorkspace() {
                           )}
                         </div>
 
-                        <div className="space-y-2.5">
-                          {message.parts.map((part, idx) => {
+                        <div className="space-y-3">
+                          {displayParts.map((part, idx) => {
                             if (
                               part.type === "file" &&
                               part.mediaType?.startsWith("image/")

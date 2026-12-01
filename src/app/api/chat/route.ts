@@ -24,16 +24,12 @@ import { queryPersonalJournal } from "@/lib/chat/journal-ingest";
 import {
   buildDeterministicAssistantReply,
   extractChartState,
-  formatScalperCard5Lines,
-  getGoogleThinkingOptions,
-  isConversationalAssistantQuery,
+  formatQuantMathBlock,
   isModelFallbackEligibleError,
   isRateLimitError,
   renderScalperCardDeterministic,
   renderScalperCardStream,
-  resolveChatMode,
   resolveImageInputForModel,
-  STATIC_SCALP_SYSTEM_PREFIX,
 } from "@/lib/chat/scalp-pipeline";
 import {
   deriveThreadTitle,
@@ -48,7 +44,6 @@ import {
   CHAT_FALLBACK_MODELS,
   CHAT_MODEL_ID,
   ChatMarketContextSnapshot,
-  ChatModePreference,
   ExtractedChartState,
   ScalpAccountProfile,
   StratUIMessage,
@@ -104,13 +99,6 @@ function parseAccountDrawdownMode(raw: unknown): AccountDrawdownMode {
   return "INTRADAY_UNREALIZED";
 }
 
-function parseChatModePreference(raw: unknown): ChatModePreference {
-  if (raw === "LIVE_SCALP" || raw === "DEEP_DIVE" || raw === "AUTO") {
-    return raw;
-  }
-  return "AUTO";
-}
-
 async function inlineMessageImagesForModel(
   messages: StratUIMessage[]
 ): Promise<StratUIMessage[]> {
@@ -161,12 +149,23 @@ function writeStaticTextToWriter(
  */
 async function tryForwardStream(
   uiStream: ReadableStream<InferUIMessageChunk<StratUIMessage>>,
-  writer: UIMessageStreamWriter<StratUIMessage>
+  writer: UIMessageStreamWriter<StratUIMessage>,
+  appendText?: string
 ): Promise<{ emittedContent: boolean; rateLimited: boolean; errorText?: string }> {
   const reader = uiStream.getReader();
   const buffered: Array<InferUIMessageChunk<StratUIMessage>> = [];
   let flushed = false;
   let emittedContent = false;
+  let appended = false;
+
+  const writeAppendedText = () => {
+    if (!appendText || appended || !emittedContent) return;
+    appended = true;
+    const partId = crypto.randomUUID();
+    writer.write({ type: "text-start", id: partId });
+    writer.write({ type: "text-delta", id: partId, delta: `\n\n${appendText}` });
+    writer.write({ type: "text-end", id: partId });
+  };
 
   try {
     while (true) {
@@ -199,6 +198,9 @@ async function tryForwardStream(
         }
         writer.write(value);
       } else if (flushed) {
+        if (value.type === "finish") {
+          writeAppendedText();
+        }
         writer.write(value);
       } else {
         buffered.push(value);
@@ -208,6 +210,7 @@ async function tryForwardStream(
     if (!flushed) {
       for (const c of buffered) writer.write(c);
     }
+    writeAppendedText();
     return { emittedContent, rateLimited: false };
   } catch (err) {
     if (!emittedContent && isModelFallbackEligibleError(err)) {
@@ -256,7 +259,6 @@ export async function POST(request: NextRequest) {
         ? "MNQ"
         : "NQ";
     const accountDrawdownMode = parseAccountDrawdownMode(body?.accountDrawdownMode);
-    const chatModePref = parseChatModePreference(body?.chatMode);
     const sessionStreak =
       typeof body?.sessionStreak === "number" && Number.isFinite(body.sessionStreak)
         ? body.sessionStreak
@@ -285,11 +287,6 @@ export async function POST(request: NextRequest) {
     const userFileParts = (lastUserMessage?.parts || []).filter(
       (p): p is Extract<StratUIMessage["parts"][number], { type: "file" }> => p.type === "file"
     );
-
-    const resolvedMode = resolveChatMode({
-      userText,
-      modePreference: chatModePref,
-    });
 
     const thread = await ensureChatThread(
       requestedThreadId,
@@ -386,41 +383,9 @@ export async function POST(request: NextRequest) {
         userId: auth.userId,
       });
 
-      // Hot Path (LIVE_SCALP): zero wasted second LLM call — stream deterministic 5-line Scalper Card directly
-      if (resolvedMode === "LIVE_SCALP") {
-        const cardText = formatScalperCard5Lines(verdict, journalContext);
-        const uiStream = createUIMessageStream<StratUIMessage>({
-          originalMessages: sanitizedMessages,
-          generateId: () => crypto.randomUUID(),
-          execute: ({ writer }) => {
-            writeStaticTextToWriter(writer, cardText, snapshot, CHAT_MODEL_ID);
-          },
-          onFinish: async ({ responseMessage }) => {
-            const assistantText = extractTextFromParts(responseMessage?.parts);
-            if (!assistantText) return;
-            await saveChatMessage({
-              id: responseMessage.id || crypto.randomUUID(),
-              threadId: thread.id,
-              role: "assistant",
-              content: assistantText,
-              imageUrls: [],
-              marketContextSnapshot: snapshot,
-            }).catch((saveErr) =>
-              console.error("Failed to persist assistant chat message:", saveErr)
-            );
-          },
-        });
+      const quantMathBlock = formatQuantMathBlock(verdict, journalContext, chartState);
 
-        return createUIMessageStreamResponse({
-          headers: {
-            "X-Chat-Thread-Id": thread.id,
-            "X-Chat-Mode": resolvedMode,
-          },
-          stream: uiStream,
-        });
-      }
-
-      // Cold Path (DEEP_DIVE) with Flash-Lite -> Flash fallback chain -> deterministic fallback
+      // Stream natural plain-English response directly answering the user's question + collapsed Quant Math
       const uiStream = createUIMessageStream<StratUIMessage>({
         originalMessages: sanitizedMessages,
         generateId: () => crypto.randomUUID(),
@@ -434,6 +399,7 @@ export async function POST(request: NextRequest) {
               journal: journalContext,
               systemPrompt,
               messages: modelMessages,
+              chartState,
               modelId,
             });
             const uiReadable = toUIMessageStream({
@@ -447,14 +413,15 @@ export async function POST(request: NextRequest) {
               onError: (err) => formatSafeError(err),
             }) as ReadableStream<InferUIMessageChunk<StratUIMessage>>;
 
-            const outcome = await tryForwardStream(uiReadable, writer);
+            const outcome = await tryForwardStream(uiReadable, writer, quantMathBlock);
             if (!outcome.rateLimited) return;
           }
 
           const fallback = renderScalperCardDeterministic(
             verdict,
             journalContext,
-            "DEEP_DIVE"
+            "DEEP_DIVE",
+            chartState
           ).text;
           writeStaticTextToWriter(writer, fallback, snapshot, "minbook-deterministic");
         },
@@ -478,27 +445,22 @@ export async function POST(request: NextRequest) {
       return createUIMessageStreamResponse({
         headers: {
           "X-Chat-Thread-Id": thread.id,
-          "X-Chat-Mode": resolvedMode,
+          "X-Chat-Mode": "DEEP_DIVE",
         },
         stream: uiStream,
       });
     }
 
     // Text-only / follow-up path with Flash-Lite -> Flash -> Deterministic MinBook Fallback
-    const isConversational = isConversationalAssistantQuery(userText, false);
-    const useStrictHotPathText = resolvedMode === "LIVE_SCALP" && !isConversational;
     const google = createGoogle({ apiKey });
 
     const runTextModel = (modelId: string) =>
       streamText({
         model: google(modelId),
-        instructions: useStrictHotPathText
-          ? `${STATIC_SCALP_SYSTEM_PREFIX}\n\n${systemPrompt}\n\nMode: LIVE_SCALP (keep answers ultra-concise, <= 5 lines, zero fluff).`
-          : `${systemPrompt}\n\nAssistant Directive: Answer the trader's question directly, naturally, and practically like an experienced desk co-pilot. Do NOT parrot "Based on the MinBook Live Market Snapshot: The current Bias Verdict is..." — synthesize the holiday/half-day schedule, upcoming economic releases, volatility regime, key levels, and journal context to actually help them make a smart decision.`,
+        instructions: `${systemPrompt}\n\nAssistant Directive: Answer the trader's exact question directly, naturally, and concisely in plain English like an experienced trading partner. Never output a numbered 1-2-3-4-5 card, never parrot raw enum codes or quant jargon, put backticks around exact prices/levels, and use short headings or bullets only where they make the answer easier to scan.`,
         messages: modelMessages,
         stopWhen: isStepCount(4),
-        maxOutputTokens: useStrictHotPathText ? 280 : 1400,
-        providerOptions: useStrictHotPathText ? getGoogleThinkingOptions(modelId) : undefined,
+        maxOutputTokens: 1400,
         tools: {
           compute_scalp_verdict: tool({
             description:
@@ -678,7 +640,7 @@ export async function POST(request: NextRequest) {
     return createUIMessageStreamResponse({
       headers: {
         "X-Chat-Thread-Id": thread.id,
-        "X-Chat-Mode": resolvedMode,
+        "X-Chat-Mode": "DEEP_DIVE",
       },
       stream: uiStream,
     });

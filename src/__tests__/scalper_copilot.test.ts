@@ -583,17 +583,19 @@ describe("Scalper Co-Pilot Verification Gate", () => {
         sessionWindow: "NY_OPEN_0930_1000",
       });
 
-      const rendered = renderScalperCardDeterministic(verdict, journalCtx, "LIVE_SCALP");
-      const lines = rendered.text.split("\n").filter((l) => l.trim().length > 0);
-      expect(lines).toHaveLength(5);
-      expect(rendered.maxOutputTokens).toBe(280);
-      expect(lines[0]).toContain("Verdict & Re-Anchor");
-      expect(lines[0]).toContain("STALE 180s");
-      expect(lines[1]).toContain("Double-Barrier Edge");
-      expect(lines[2]).toContain("Structure & Regime");
-      expect(lines[2]).toContain("1m suppressed");
-      expect(lines[3]).toContain("Journal Precedent");
-      expect(lines[4]).toContain("Exit Directive (INTRADAY_UNREALIZED)");
+      const rendered = renderScalperCardDeterministic(verdict, journalCtx, "LIVE_SCALP", chartState);
+      expect(rendered.text).not.toMatch(/^1\.\s+/m);
+      expect(rendered.text).toContain("25165.00");
+      expect(rendered.text).toContain("## What Your Chart Shows");
+      expect(rendered.text).toContain("## What to Expect");
+      expect(rendered.text).toContain("## Gameplan");
+      expect(rendered.text).toContain("## What to Be Careful For");
+      expect(rendered.text).toContain("## TL;DR");
+      expect(rendered.text).toContain("<!--QUANT_MATH_START-->");
+      expect(rendered.text).toContain("STALE 180s — 1m flow suppressed");
+      expect(rendered.text).toContain("<!--QUANT_MATH_END-->");
+      expect(rendered.text).not.toContain("NEUTRAL UNKNOWN");
+      expect(rendered.text).not.toContain("whipsaw");
     });
 
     it("detects Thanksgiving holiday / Black Friday half-day schedule and routes conversational questions to Assistant mode", async () => {
@@ -649,7 +651,8 @@ describe("Scalper Co-Pilot Verification Gate", () => {
       });
       expect(fallbackReply).toContain("Thanksgiving Day");
       expect(fallbackReply).toContain("Black Friday");
-      expect(fallbackReply).toContain("Action Plan");
+      expect(fallbackReply).toContain("## TL;DR");
+      expect(fallbackReply).toContain("Action Right Now");
 
       // Gemini 3 vs 2.5 thinking config, inline image conversion, and invalid-argument fallback
       expect(getGoogleThinkingOptions("gemini-3.5-flash-lite")?.google.thinkingConfig).toEqual({

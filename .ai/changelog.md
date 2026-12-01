@@ -895,3 +895,29 @@ All notable changes and architectural decisions are logged here.
   - Replaced array nullable JSON schema types across `extractChartState`, `compute_scalp_verdict`, and `parseJournalPdfSlides` with standard optional typed fields and expanded `isModelFallbackEligibleError` to fall back cleanly on model-specific `invalid argument` errors (preserving strict failure on invalid API keys).
 - **Verification ([scalper_copilot.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/scalper_copilot.test.ts)):**
   - Added unit tests for `getGoogleThinkingOptions`, `resolveImageInputForModel`, and `isModelFallbackEligibleError`; verified `eslint`, `tsc --noEmit`, `npm test`, and `npm run build`.
+
+## [2026-11-30] - Plain-English Chart Breakdown, Readability Overhaul & Collapsed `Show Quant Math` (`/chat`)
+- **Why:** In `Auto` mode during RTH (`09:20–16:00 ET`), uploading a chart screenshot previously bypassed the LLM after `extractChartState` and returned a dense 5-line raw quant dump (`Verdict & Re-Anchor`, `Double-Barrier Edge`, `NEUTRAL UNKNOWN`, `Diurnal Stretch`, `Exit Directive (INTRADAY_UNREALIZED)`).
+- **Chart Vision & Plain-English Breakdown Pipeline ([types/chat.ts](file:///Users/minsung/Documents/GitHub/minbook/src/types/chat.ts), [scalp-pipeline.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/chat/scalp-pipeline.ts), [api/chat/route.ts](file:///Users/minsung/Documents/GitHub/minbook/src/app/api/chat/route.ts)):**
+  - Extended `ExtractedChartState` and `extractChartState` to capture `visualSummary`, `stratPatternRead`, and `priceLocation` directly from uploaded chart screenshots.
+  - Routed `Auto` and `Deep Dive` screenshot requests through `renderScalperCardStream` to stream a clean, scannable plain-English breakdown (**Verdict**, **What Your Chart Shows**, **What to Expect**, **Gameplan**, **What to Be Careful For**, and **TL;DR**), while keeping explicit `Quick Scalp` mode readable in 5 plain-English bullets.
+  - Added `formatQuantMathBlock` (`<!--QUANT_MATH_START-->...<!--QUANT_MATH_END-->`) appended deterministically after the stream (and in `buildChartBreakdownDeterministic`) so exact Double-Barrier odds, Diurnal EM, ATR stop windows, MNQ sizing, GEX, and journal shrinkage stay grounded without cluttering the chat read.
+- **Chat UI Readability & Collapsed Quant Drawer ([MarkdownMessage.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chat/MarkdownMessage.tsx), [ChatWorkspace.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chat/ChatWorkspace.tsx)):**
+  - Upgraded `MarkdownMessage` with comfortable 14px prose sizing, section dividers with semantic accent dots (`What to Expect`, `Gameplan`, `What to Be Careful For`), a boxed `TL;DR` card, semantic badge styling for status/size tokens, and a collapsed-by-default **Show Quant Math** accordion.
+  - Merged consecutive streamed text parts in `ChatWorkspace`, stripped quant marker tags on copy, and updated starter/default screenshot prompts to ask for what to expect and what to be careful for.
+- **Verification ([scalper_copilot.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/scalper_copilot.test.ts)):**
+  - `npx eslint` on all modified chat files: **0 errors, 0 warnings**.
+  - `npx tsc --noEmit`: **0 errors**.
+  - `npx vitest run --no-file-parallelism`: **20/20 test files, 152/152 tests passing**.
+  - `npm run build`: **0 errors** across all 29 routes.
+
+## [2026-12-01] - Remove `1-2-3-4-5` Scalper Card & `Quick Scalp` Mode; Answer Questions Directly (`/chat`)
+- **Removed `1-5` Card & `Quick Scalp` Lock-In ([scalp-pipeline.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/chat/scalp-pipeline.ts), [api/chat/route.ts](file:///Users/minsung/Documents/GitHub/minbook/src/app/api/chat/route.ts), [ChatWorkspace.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chat/ChatWorkspace.tsx)):**
+  - Removed the `Auto | Quick Scalp | Deep Dive` segmented toggle from `ChatWorkspace.tsx` and eliminated the `LIVE_SCALP` static 5-line card bypass and 360-token cap from `/api/chat`.
+  - Updated `renderScalperCardStream` and `runTextModel` instructions to answer the trader's specific question directly and naturally first (no `1. 2. 3. 4. 5.` numbered card or rigid boilerplate), then cover what to expect, gameplan/risk, and what to be careful for in plain English, with `Show Quant Math` collapsed underneath.
+  - Updated `formatScalperCard5Lines` and `renderScalperCardDeterministic` so deterministic fallback output also avoids `1. 2. 3. 4. 5.` numbering.
+- **Verification ([scalper_copilot.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/scalper_copilot.test.ts)):**
+  - `npx eslint` on all modified chat files: **0 errors, 0 warnings**.
+  - `npx tsc --noEmit`: **0 errors**.
+  - `npx vitest run --no-file-parallelism`: **20/20 test files, 152/152 tests passing**.
+  - `npm run build`: **0 errors** across all 29 routes.

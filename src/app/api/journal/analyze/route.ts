@@ -10,20 +10,26 @@ import { normalizeExtractedJournalMetrics } from "@/lib/journal/aiExtractor";
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
-const GEMINI_CHART_PROMPT = `Inspect this NQ/MNQ futures trading screenshot carefully (look at the price axis on the right, time axis on the bottom, candlesticks, any TradingView Long/Short Risk-Reward green/red shaded position box, and any P&L dollar overlay/balance text).
+const GEMINI_CHART_PROMPT = `Inspect this NQ/MNQ futures trading chart screenshot carefully. Focus primarily on any TradingView / Hyperprop green-and-red Risk-Reward / P&L Position box overlay drawn directly over the candlesticks, the right price axis, and the bottom time axis.
 
-Extract the setup metrics and return ONLY valid JSON with these exact keys:
-- entryTimeET: string or null — exact entry candle timestamp if marked by a vertical crosshair or start of the green/red position box (e.g. "09:30 ET" or "09:32 ET"; check bottom axis label and timezone if shown).
-- direction: "LONG" | "SHORT" | "UNKNOWN" — if green profit box is ABOVE the red stop box (bullish), use "LONG"; if green profit box is BELOW the red stop box (bearish), use "SHORT"; otherwise infer from visible Buy/Long vs Sell/Short position if clear.
-- entryPrice: number or null — price where the green and red position zones meet (or horizontal entry line on the right price axis).
-- stopPrice: number or null — outer price boundary of the red stop-loss zone (bottom of red box for LONG, top of red box for SHORT).
+IMPORTANT:
+- Order fills, execution arrows, entry markers, or dollar P&L overlays are NOT required. A green-and-red shaded R:R rectangle overlay on the candles (even with no fills, no crosshair, and no dollar text) is completely sufficient.
+- Project the 3 horizontal edges of the green/red shaded rectangle onto the right price axis (use highlighted price pills if visible, otherwise interpolate accurately from the right price scale ticks).
+- Project the left edge of the green/red shaded rectangle straight down onto the bottom time axis to read the entry timestamp.
+
+Return ONLY valid JSON with these exact keys:
+- entryTimeET: string or null — candle timestamp at the left edge of the green/red position box (or crosshair if present), formatted like "09:30 ET" or "09:41 ET" using the chart's bottom axis.
+- direction: "LONG" | "SHORT" | "UNKNOWN" — if the GREEN box is ABOVE the RED box, return "LONG"; if the GREEN box is BELOW the RED box, return "SHORT".
+- entryPrice: number or null — exact price level where the green zone and red zone meet (center seam of the overlay).
+- stopPrice: number or null — outer edge price of the RED stop-loss zone (bottom of red zone for LONG, top of red zone for SHORT).
 - stopPts: number or null — abs(entryPrice - stopPrice) in index points.
-- targetPrice: number or null — outer price boundary of the green take-profit zone (top of green box for LONG, bottom of green box for SHORT).
+- targetPrice: number or null — outer edge price of the GREEN take-profit zone (top of green zone for LONG, bottom of green zone for SHORT).
 - tpPts: number or null — abs(targetPrice - entryPrice) in index points.
-- pnlDollars: number or null — ONLY if an explicit dollar P&L or Open P&L number with +/- or $ is clearly visible (otherwise null; NEVER confuse candle prices like 27422.00 or timeframe "1" / "1m" with dollar P&L).
-- overlayColor: "GREEN" | "RED" | "UNKNOWN" — GREEN if explicitly net positive P&L or green win zone dominant, RED if negative P&L.
-- rawText: string — concise raw quote of key price/P&L text read from the screenshot.
-- summary: string — 1 short plain-English sentence summarizing the chart setup (e.g., "Long at 09:30 ET from 27,225 with SL 27,182.50 (-42.5 pts) and TP 27,438.50 (+213.5 pts).").
+- rrRatio: number or null — Risk/Reward multiple of the green/red overlay (tpPts / stopPts, e.g. 2.5 or 4.12; also check if a "Risk/Reward Ratio" number is printed on the box).
+- pnlDollars: number or null — ONLY if an explicit dollar P&L or Open P&L number with +/- or $ is printed (never confuse candle prices, contracts, or indicator counts like "1" / "16" with dollar P&L).
+- overlayColor: "GREEN" | "RED" | "UNKNOWN" — GREEN if realized profit or green R:R box, RED if realized loss.
+- rawText: string — concise summary of box bounds/text read from the screenshot.
+- summary: string — 1 short plain-English sentence (e.g., "Long at 09:30 ET from 27,225 with 42.5 pt SL (27,182.50), 213.5 pt TP (27,438.50), 1:5.02 R:R.").
 - confidence: "HIGH" | "MEDIUM" | "LOW".`;
 
 async function callGeminiVision(params: {

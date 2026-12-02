@@ -22,6 +22,7 @@ export interface JournalAiMetrics {
   stopPts?: number | null;
   targetPrice?: number | null;
   tpPts?: number | null;
+  rrRatio?: number | null;
   pnlDollars?: number | null;
   overlayColor?: "GREEN" | "RED" | "UNKNOWN";
   confidence?: "HIGH" | "MEDIUM" | "LOW";
@@ -95,6 +96,9 @@ export interface JournalAnalytics {
   totalPnlDollars: number;
   avgWinDollars?: number;
   avgLossDollars?: number;
+  avgRR?: number | null;
+  avgRRSource?: "CHART_BOX" | "DOLLAR_WIN_LOSS" | "NONE";
+  rrSampleSize?: number;
   bestDayDollars?: number;
   worstDayDollars?: number;
   avgPnlR: number;

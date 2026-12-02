@@ -178,13 +178,16 @@ export function JournalPage() {
           ai.entryPrice ||
           ai.stopPrice ||
           ai.targetPrice ||
+          ai.rrRatio ||
           (ai.direction && ai.direction !== "UNKNOWN"))
     );
   };
 
+  const [batchAnalyzing, setBatchAnalyzing] = useState<boolean>(false);
+
   const runAnalyzeTrade = useCallback(async (trade: TradeLogEntry, forceReanalyze = false) => {
-    if (!forceReanalyze && hasExtractedAiMetrics(trade)) return;
-    if (!trade.screenshotPath && !trade.screenshotSignedUrl && !trade.screenshotDataUrl) return;
+    if (!forceReanalyze && hasExtractedAiMetrics(trade)) return null;
+    if (!trade.screenshotPath && !trade.screenshotSignedUrl && !trade.screenshotDataUrl) return null;
 
     setAnalyzingTradeId(trade.id);
     setAnalyzeNotice(null);
@@ -200,8 +203,8 @@ export function JournalPage() {
       });
       const json = await res.json();
       if (json.mode === "NO_API_KEY") {
-        setAnalyzeNotice("Add your Gemini API key in Chat (top bar) to auto-read Entry, Direction, SL & TP.");
-        return;
+        setAnalyzeNotice("Add your Gemini API key in Chat (top bar) to auto-read Entry, Direction, SL, TP & R:R.");
+        return "NO_API_KEY" as const;
       }
       const ai: JournalAiMetrics | null = json.aiMetrics || json.analysis || null;
       if (ai) {
@@ -226,6 +229,7 @@ export function JournalPage() {
 
         setSelectedTrade((curr) => (curr && curr.id === trade.id ? patchTrade(curr) : curr));
         setTrades((prevList) => prevList.map((item) => (item.id === trade.id ? patchTrade(item) : item)));
+        return ai;
       } else if (json.message) {
         setAnalyzeNotice(json.message);
       }
@@ -234,7 +238,26 @@ export function JournalPage() {
     } finally {
       setAnalyzingTradeId(null);
     }
+    return null;
   }, []);
+
+  const handleAnalyzeAllUnread = async () => {
+    const pending = trades.filter(
+      (t) =>
+        !hasExtractedAiMetrics(t) &&
+        Boolean(t.screenshotPath || t.screenshotSignedUrl || t.screenshotDataUrl)
+    );
+    if (pending.length === 0) return;
+    setBatchAnalyzing(true);
+    try {
+      for (const item of pending) {
+        const res = await runAnalyzeTrade(item, false);
+        if (res === "NO_API_KEY") break;
+      }
+    } finally {
+      setBatchAnalyzing(false);
+    }
+  };
 
   const handleSelectTrade = (trade: TradeLogEntry) => {
     setSelectedTrade(trade);
@@ -361,6 +384,43 @@ export function JournalPage() {
   const avgWin = analytics?.avgWinDollars ?? 0;
   const avgLoss = analytics?.avgLossDollars ?? 0;
 
+  // Compute live Average R:R from green/red chart boxes (or fallback to server analytics / win-loss ratio)
+  const getTradeBoxRR = (t: TradeLogEntry): number | null => {
+    const ai = t.aiMetrics;
+    if (ai?.rrRatio != null && ai.rrRatio > 0 && ai.rrRatio < 100) return ai.rrRatio;
+    const stopPts =
+      t.stopPts ??
+      ai?.stopPts ??
+      (t.entryPrice > 0 && t.stopPrice > 0 ? Math.abs(t.entryPrice - t.stopPrice) : null);
+    const tpPts =
+      t.tpPts ??
+      ai?.tpPts ??
+      (t.entryPrice > 0 && t.targetPrice > 0 ? Math.abs(t.targetPrice - t.entryPrice) : null);
+    if (stopPts != null && stopPts > 0 && tpPts != null && tpPts > 0) {
+      return Math.round((tpPts / stopPts) * 100) / 100;
+    }
+    return null;
+  };
+  const liveBoxRRs = trades
+    .map(getTradeBoxRR)
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+  const avgRR =
+    liveBoxRRs.length > 0
+      ? Math.round((liveBoxRRs.reduce((a, b) => a + b, 0) / liveBoxRRs.length) * 100) / 100
+      : analytics?.avgRR ?? (avgWin > 0 && avgLoss > 0 ? Math.round((avgWin / avgLoss) * 100) / 100 : null);
+  const avgRRLabelSource =
+    liveBoxRRs.length > 0
+      ? `${liveBoxRRs.length} box`
+      : analytics?.avgRRSource === "DOLLAR_WIN_LOSS" || (avgWin > 0 && avgLoss > 0)
+      ? "win/loss $"
+      : null;
+
+  const unreadCount = trades.filter(
+    (t) =>
+      !hasExtractedAiMetrics(t) &&
+      Boolean(t.screenshotPath || t.screenshotSignedUrl || t.screenshotDataUrl)
+  ).length;
+
   const isViewingOwnJournal =
     selectedMemberId === "me" ||
     (currentUserId !== null && selectedMemberId === currentUserId);
@@ -411,7 +471,7 @@ export function JournalPage() {
 
         {/* 1. COMPACT SUMMARY BAR */}
         <div className="px-4 py-3 rounded-lg bg-zinc-900/70 border border-zinc-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3 font-mono text-xs">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-5 w-full lg:w-auto">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-5 w-full lg:w-auto">
             <div>
               <span className="text-zinc-500 uppercase text-[10px] block">Net P&amp;L</span>
               <span
@@ -427,6 +487,25 @@ export function JournalPage() {
               <span className="text-zinc-500 uppercase text-[10px] block">Win Rate</span>
               <span className="text-sm font-bold tabular-nums text-zinc-100">
                 {winRate.toFixed(1)}%
+              </span>
+            </div>
+
+            <div className="sm:border-l sm:border-zinc-800/80 sm:pl-4">
+              <span className="text-zinc-500 uppercase text-[10px] block">
+                Average R:R{avgRRLabelSource ? ` (${avgRRLabelSource})` : ""}
+              </span>
+              <span
+                className={`text-sm font-bold tabular-nums ${
+                  avgRR == null
+                    ? "text-zinc-400"
+                    : avgRR >= 1.5
+                    ? "text-emerald-400"
+                    : avgRR >= 1.0
+                    ? "text-amber-300"
+                    : "text-rose-400"
+                }`}
+              >
+                {avgRR != null ? `1 : ${avgRR.toFixed(2)}` : "—"}
               </span>
             </div>
 
@@ -654,15 +733,34 @@ export function JournalPage() {
 
         {/* 3. SCREENSHOT P&L LEDGER TABLE */}
         <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden font-mono">
-          <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between text-xs">
+          <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-zinc-400 uppercase tracking-wider text-[11px]">
               {isViewingOwnJournal
                 ? `Your P&L Ledger (${trades.length})`
                 : `${activeMember?.displayName || "User"}'s P&L Ledger (${trades.length})`}
             </span>
-            <span className="text-zinc-500 text-[11px] font-sans">
-              Click any row to inspect &amp; auto-read setup metrics
-            </span>
+            <div className="flex items-center gap-2">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleAnalyzeAllUnread}
+                  disabled={batchAnalyzing}
+                  className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 text-[11px] flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {batchAnalyzing ? (
+                    <Loader2 className="w-3 h-3 animate-spin text-emerald-400" />
+                  ) : (
+                    <Sparkles className="w-3 h-3 text-emerald-400" />
+                  )}
+                  <span>
+                    {batchAnalyzing ? "Reading charts..." : `Read All Charts (${unreadCount})`}
+                  </span>
+                </button>
+              )}
+              <span className="text-zinc-500 text-[11px] font-sans">
+                Click any row to inspect &amp; auto-read setup metrics
+              </span>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -672,7 +770,7 @@ export function JournalPage() {
                   <th className="py-2.5 px-4">Date</th>
                   <th className="py-2.5 px-3">Direction</th>
                   <th className="py-2.5 px-3">Entry</th>
-                  <th className="py-2.5 px-3">SL / TP</th>
+                  <th className="py-2.5 px-3">SL / TP · R:R</th>
                   <th className="py-2.5 px-3 text-right">P&amp;L ($)</th>
                   <th className="py-2.5 px-3">MinBook Call</th>
                   <th className="py-2.5 px-3 text-center w-12"></th>
@@ -718,6 +816,7 @@ export function JournalPage() {
 
                     const slPts = t.stopPts ?? ai?.stopPts ?? null;
                     const tpPts = t.tpPts ?? ai?.tpPts ?? null;
+                    const boxRR = getTradeBoxRR(t);
                     const entryTimeText = ai?.entryTimeET || t.entryTimeET || "—";
 
                     return (
@@ -751,9 +850,28 @@ export function JournalPage() {
                         </td>
 
                         <td className="py-3 px-3 text-zinc-400">
-                          {slPts != null || tpPts != null
-                            ? `${slPts != null ? `${slPts}` : "—"} / ${tpPts != null ? `${tpPts}` : "—"} pts`
-                            : "Click to read"}
+                          {slPts != null || tpPts != null || boxRR != null ? (
+                            <span>
+                              {slPts != null || tpPts != null
+                                ? `${slPts != null ? `${slPts}` : "—"} / ${tpPts != null ? `${tpPts}` : "—"} pts`
+                                : "Overlay box"}
+                              {boxRR != null && (
+                                <span
+                                  className={`ml-1.5 font-semibold ${
+                                    boxRR >= 1.5
+                                      ? "text-emerald-400"
+                                      : boxRR >= 1.0
+                                      ? "text-amber-300"
+                                      : "text-rose-400"
+                                  }`}
+                                >
+                                  · 1:{boxRR.toFixed(2)}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            "Click to read"
+                          )}
                         </td>
 
                         <td
@@ -842,6 +960,7 @@ export function JournalPage() {
                 v != null
                   ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                   : null;
+              const selectedRR = getTradeBoxRR(selectedTrade);
 
               return (
                 <div className="p-5 space-y-4 font-mono text-xs">
@@ -892,6 +1011,19 @@ export function JournalPage() {
                       <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
                         <Sparkles className="w-3 h-3 text-emerald-400" />
                         <span>AI Chart Read</span>
+                        {selectedRR != null && (
+                          <span
+                            className={`ml-1 px-1.5 py-0.2 rounded text-[10px] font-bold border ${
+                              selectedRR >= 1.5
+                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                : selectedRR >= 1.0
+                                ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                                : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                            }`}
+                          >
+                            R:R 1 : {selectedRR.toFixed(2)}
+                          </span>
+                        )}
                       </span>
                       <button
                         type="button"

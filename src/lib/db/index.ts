@@ -487,6 +487,9 @@ export function computeJournalAnalyticsFromTrades(trades: TradeLogEntry[]): Jour
       totalPnlDollars: 0,
       avgWinDollars: 0,
       avgLossDollars: 0,
+      avgRR: null,
+      avgRRSource: "NONE",
+      rrSampleSize: 0,
       bestDayDollars: 0,
       worstDayDollars: 0,
       avgPnlR: 0,
@@ -531,6 +534,7 @@ export function computeJournalAnalyticsFromTrades(trades: TradeLogEntry[]): Jour
   let exitEfficiencyCount = 0;
 
   const winnerMaes: number[] = [];
+  const chartBoxRRs: number[] = [];
 
   const distribution = {
     under25PctR: 0,
@@ -545,6 +549,19 @@ export function computeJournalAnalyticsFromTrades(trades: TradeLogEntry[]): Jour
     if (t.actualPnlDollars < worstDayDollars) worstDayDollars = t.actualPnlDollars;
     sumPnlR += t.actualPnlR;
     sumMfe += t.mfeR;
+
+    const aiRr = t.aiMetrics?.rrRatio;
+    const stopPts = t.stopPts ?? t.aiMetrics?.stopPts ?? (t.entryPrice > 0 && t.stopPrice > 0 ? Math.abs(t.entryPrice - t.stopPrice) : null);
+    const tpPts = t.tpPts ?? t.aiMetrics?.tpPts ?? (t.entryPrice > 0 && t.targetPrice > 0 ? Math.abs(t.targetPrice - t.entryPrice) : null);
+    const tradeRR =
+      aiRr != null && aiRr > 0 && aiRr < 100
+        ? aiRr
+        : stopPts != null && stopPts > 0 && tpPts != null && tpPts > 0
+        ? Math.round((tpPts / stopPts) * 100) / 100
+        : null;
+    if (tradeRR !== null && Number.isFinite(tradeRR)) {
+      chartBoxRRs.push(tradeRR);
+    }
 
     if (t.actualPnlDollars > 0) {
       wins++;
@@ -596,6 +613,19 @@ export function computeJournalAnalyticsFromTrades(trades: TradeLogEntry[]): Jour
   const avgPnlR = sumPnlR / trades.length;
   const avgWinDollars = wins > 0 ? Math.round((grossWinsDollars / wins) * 100) / 100 : 0;
   const avgLossDollars = losses > 0 ? Math.round((grossLossesDollars / losses) * 100) / 100 : 0;
+
+  let avgRR: number | null = null;
+  let avgRRSource: "CHART_BOX" | "DOLLAR_WIN_LOSS" | "NONE" = "NONE";
+  let rrSampleSize = 0;
+  if (chartBoxRRs.length > 0) {
+    avgRR = Math.round((chartBoxRRs.reduce((a, b) => a + b, 0) / chartBoxRRs.length) * 100) / 100;
+    avgRRSource = "CHART_BOX";
+    rrSampleSize = chartBoxRRs.length;
+  } else if (avgWinDollars > 0 && avgLossDollars > 0) {
+    avgRR = Math.round((avgWinDollars / avgLossDollars) * 100) / 100;
+    avgRRSource = "DOLLAR_WIN_LOSS";
+    rrSampleSize = wins + losses;
+  }
   const avgMaeWinners = wins > 0 ? sumMaeWinners / wins : 0;
   const avgMaeLosers = losses > 0 ? sumMaeLosers / losses : 0;
   const avgMfe = sumMfe / trades.length;
@@ -626,6 +656,9 @@ export function computeJournalAnalyticsFromTrades(trades: TradeLogEntry[]): Jour
     totalPnlDollars: Math.round(totalPnlDollars * 100) / 100,
     avgWinDollars,
     avgLossDollars,
+    avgRR,
+    avgRRSource,
+    rrSampleSize,
     bestDayDollars: Math.round(bestDayDollars * 100) / 100,
     worstDayDollars: Math.round(worstDayDollars * 100) / 100,
     avgPnlR: Math.round(avgPnlR * 100) / 100,

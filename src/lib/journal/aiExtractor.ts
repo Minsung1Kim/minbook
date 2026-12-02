@@ -78,6 +78,16 @@ export function normalizeExtractedJournalMetrics(
     tpPts = round2(Math.abs(tpPts));
   }
 
+  let rrRatio: number | null = null;
+  if (stopPts !== null && stopPts > 0 && tpPts !== null && tpPts > 0) {
+    rrRatio = round2(tpPts / stopPts);
+  } else {
+    const rawRR = toFiniteNumber(obj.rrRatio ?? obj.riskReward ?? obj.riskRewardRatio);
+    if (rawRR !== null && rawRR > 0 && rawRR < 100) {
+      rrRatio = round2(rawRR);
+    }
+  }
+
   const pnlDollarsRaw = toFiniteNumber(obj.pnlDollars);
   const pnlDollars = pnlDollarsRaw !== null ? round2(pnlDollarsRaw) : null;
 
@@ -108,6 +118,7 @@ export function normalizeExtractedJournalMetrics(
     stopPts,
     targetPrice: targetPrice !== null ? round2(targetPrice) : null,
     tpPts,
+    rrRatio,
     pnlDollars,
     overlayColor,
     confidence,

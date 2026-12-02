@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { parsePnlFromText } from "../lib/journal/pnlOverlayReader";
 import { normalizeExtractedJournalMetrics } from "../lib/journal/aiExtractor";
+import { computeJournalAnalyticsFromTrades } from "../lib/db";
 import { buildPlainEnglishBrief } from "../lib/market/plainEnglishBrief";
 import { evaluateBiasAndRegime } from "../lib/market/regime";
 import { evaluateLayer2DirectionalScore } from "../lib/market/directionalScore";
@@ -69,6 +70,7 @@ describe("Revamped MinBook Features & Audit Integrity", () => {
       expect(bullMetrics.entryTimeET).toBe("09:30 ET");
       expect(bullMetrics.stopPts).toBe(42.5);
       expect(bullMetrics.tpPts).toBe(213.5);
+      expect(bullMetrics.rrRatio).toBe(5.02);
 
       const bearMetrics = normalizeExtractedJournalMetrics({
         entryTimeET: "09:41 ET",
@@ -81,7 +83,69 @@ describe("Revamped MinBook Features & Audit Integrity", () => {
       expect(bearMetrics.biasLabel).toBe("BEARISH (SHORT)");
       expect(bearMetrics.stopPts).toBe(32);
       expect(bearMetrics.tpPts).toBe(80);
+      expect(bearMetrics.rrRatio).toBe(2.5);
       expect(bearMetrics.overlayColor).toBe("GREEN");
+
+      // Compute average R:R strictly from green/red chart boxes (no order fills or $ P&L required)
+      const analytics = computeJournalAnalyticsFromTrades([
+        {
+          id: "t1",
+          userId: "u1",
+          tradeDate: "2026-12-01",
+          symbol: "MNQ",
+          direction: "LONG",
+          entryPrice: 27225,
+          stopPrice: 27182.5,
+          targetPrice: 27438.5,
+          exitPrice: 0,
+          stopPts: 42.5,
+          tpPts: 213.5,
+          contracts: 1,
+          plannedRiskDollars: 0,
+          plannedTargetDollars: 0,
+          actualPnlDollars: 0,
+          actualPnlR: 0,
+          maeR: 0,
+          mfeR: 0,
+          stoppedOut: false,
+          entryTimeET: "09:30 ET",
+          exitTimeET: "",
+          retraceLevelUsed: "",
+          notes: "",
+          aiMetrics: bullMetrics,
+          createdAt: new Date().toISOString(),
+        },
+        {
+          id: "t2",
+          userId: "u1",
+          tradeDate: "2026-12-02",
+          symbol: "MNQ",
+          direction: "SHORT",
+          entryPrice: 27500,
+          stopPrice: 27532,
+          targetPrice: 27420,
+          exitPrice: 0,
+          stopPts: 32,
+          tpPts: 80,
+          contracts: 1,
+          plannedRiskDollars: 0,
+          plannedTargetDollars: 0,
+          actualPnlDollars: 0,
+          actualPnlR: 0,
+          maeR: 0,
+          mfeR: 0,
+          stoppedOut: false,
+          entryTimeET: "09:41 ET",
+          exitTimeET: "",
+          retraceLevelUsed: "",
+          notes: "",
+          aiMetrics: bearMetrics,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      expect(analytics.avgRR).toBe(3.76);
+      expect(analytics.avgRRSource).toBe("CHART_BOX");
+      expect(analytics.rrSampleSize).toBe(2);
     });
   });
 

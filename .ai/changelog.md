@@ -1026,3 +1026,10 @@ All notable changes and architectural decisions are logged here.
   - Wired `service.ts` `getOpenBrief` to reuse `provider.getIntradayBars(symbol, "1m")` so `m1Bars`, `intradayBars`, `quote`, and all Key Level / Bounce / Target distances compute from the same synchronized price.
 - **UI Cleanup ([MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx), [Header.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/Header.tsx)):**
   - Removed the `Chart lag +X.X vs Quote` badge and extra dotted `QUOTE` chart line, and surfaced `Live Proxy` in `Header.tsx` when `status === "DERIVED"`.
+
+## [2026-12-02] - Average R:R & Fill-Free Green/Red R:R Overlay AI Extraction (`/journal`)
+- **Average R:R Tracking ([app.ts](file:///Users/minsung/Documents/GitHub/minbook/src/types/app.ts), [db/index.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/db/index.ts), [journal/page.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/app/journal/page.tsx)):**
+  - Added `avgRR`, `avgRRSource`, and `rrSampleSize` to `computeJournalAnalyticsFromTrades` prioritizing green/red chart R:R overlays (`tpPts / stopPts`) with `avgWinDollars / avgLossDollars` fallback.
+  - Added **`Average R:R`** (`1 : X.XX`) right next to `Win Rate` in the `/journal` summary bar, per-row `SL / TP · R:R`, `R:R` badge in the drawer, and a 1-click **`Read All Charts (N)`** batch analyzer button when un-read screenshots exist.
+- **Fill-Free Green/Red Box Vision Prompt ([analyze/route.ts](file:///Users/minsung/Documents/GitHub/minbook/src/app/api/journal/analyze/route.ts), [aiExtractor.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/journal/aiExtractor.ts)):**
+  - Updated Gemini Vision prompt to extract `Entry`, `Direction`, `SL`, `TP`, and `rrRatio` straight from shaded TradingView/Hyperprop green-and-red R:R rectangles + right price axis + bottom time axis without requiring order fills, entry arrows, or realized `$` overlays.

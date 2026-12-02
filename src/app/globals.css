@@ -5,50 +5,53 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #09090b;
+  --background: #111215;
   --foreground: #f4f4f5;
-  --card: #111113;
+  --card: #191b20;
   --card-foreground: #f4f4f5;
-  --popover: #111113;
+  --popover: #191b20;
   --popover-foreground: #f4f4f5;
   --primary: #f4f4f5;
-  --primary-foreground: #09090b;
-  --secondary: #18181b;
+  --primary-foreground: #111215;
+  --secondary: #202329;
   --secondary-foreground: #f4f4f5;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
-  --accent: #18181b;
+  --muted: #202329;
+  --muted-foreground: #94a3b8;
+  --accent: #202329;
   --accent-foreground: #f4f4f5;
-  --destructive: #f43f5e;
+  --destructive: #fb7185;
   --destructive-foreground: #f4f4f5;
-  --border: rgb(39 39 42 / 0.8);
-  --input: rgb(39 39 42 / 0.8);
-  --ring: #3f3f46;
-  --radius: 0.375rem;
+  --border: rgb(255 255 255 / 0.06);
+  --input: rgb(255 255 255 / 0.08);
+  --ring: rgb(148 163 184 / 0.35);
+  --radius: 0.75rem;
 }
 
 .dark {
-  --background: #09090b;
+  --background: #111215;
   --foreground: #f4f4f5;
-  --card: #111113;
+  --card: #191b20;
   --card-foreground: #f4f4f5;
-  --popover: #111113;
+  --popover: #191b20;
   --popover-foreground: #f4f4f5;
   --primary: #f4f4f5;
-  --primary-foreground: #09090b;
-  --secondary: #18181b;
+  --primary-foreground: #111215;
+  --secondary: #202329;
   --secondary-foreground: #f4f4f5;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
-  --accent: #18181b;
+  --muted: #202329;
+  --muted-foreground: #94a3b8;
+  --accent: #202329;
   --accent-foreground: #f4f4f5;
-  --destructive: #f43f5e;
-  --border: rgb(39 39 42 / 0.8);
-  --input: rgb(39 39 42 / 0.8);
-  --ring: #3f3f46;
+  --destructive: #fb7185;
+  --destructive-foreground: #f4f4f5;
+  --border: rgb(255 255 255 / 0.06);
+  --input: rgb(255 255 255 / 0.08);
+  --ring: rgb(148 163 184 / 0.35);
 }
 
 @theme inline {
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -74,7 +77,7 @@ html,
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans);
   min-height: 100vh;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
@@ -87,23 +90,23 @@ a,
   touch-action: manipulation;
 }
 
-/* Precise scrollbars for financial terminal */
+/* Soft scrollbars */
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: #111215;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 2px;
+  background: #272a33;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #383c48;
 }
 
 /* Utility to hide scrollbars on mobile swipe rows */

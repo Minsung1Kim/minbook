@@ -82,42 +82,42 @@ export function EconomicNewsCard({ events, tradeDate }: EconomicNewsCardProps) {
   );
 
   return (
-    <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden font-sans">
+    <div className="rounded-xl bg-[#191B20] overflow-hidden font-sans">
       {/* Header */}
-      <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <span className="font-semibold text-zinc-400 uppercase tracking-wider text-[11px]">
+      <div className="px-4 py-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-medium text-[#94A3B8] text-[13px]">
           US Economic Calendar
         </span>
 
         {/* Filter Controls */}
         <div className="flex items-center space-x-1.5 text-[11px]">
-          <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded p-0.5">
+          <div className="flex items-center bg-[#14161B] rounded-lg p-0.5">
             <button
               onClick={() => setFilter("ALL")}
-              className={`px-1.5 py-0.5 rounded transition-colors ${
+              className={`px-2 py-1 rounded-md transition-colors font-medium ${
                 filter === "ALL"
-                  ? "bg-zinc-700 text-zinc-100 font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-[#272A33] text-zinc-100"
+                  : "text-[#94A3B8] hover:text-zinc-200"
               }`}
             >
               All
             </button>
             <button
               onClick={() => setFilter("TODAY")}
-              className={`px-1.5 py-0.5 rounded transition-colors ${
+              className={`px-2 py-1 rounded-md transition-colors font-medium ${
                 filter === "TODAY"
-                  ? "bg-zinc-700 text-zinc-100 font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-[#272A33] text-zinc-100"
+                  : "text-[#94A3B8] hover:text-zinc-200"
               }`}
             >
               Today
             </button>
             <button
               onClick={() => setFilter("RED_ONLY")}
-              className={`px-1.5 py-0.5 rounded transition-colors ${
+              className={`px-2 py-1 rounded-md transition-colors font-medium ${
                 filter === "RED_ONLY"
-                  ? "bg-rose-500/20 text-rose-300 font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-rose-500/15 text-[#FB7185]"
+                  : "text-[#94A3B8] hover:text-zinc-200"
               }`}
             >
               Red Only
@@ -126,7 +126,7 @@ export function EconomicNewsCard({ events, tradeDate }: EconomicNewsCardProps) {
 
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="p-1 rounded text-zinc-400 hover:text-zinc-200 transition-colors"
+            className="p-1.5 rounded-lg text-[#94A3B8] hover:text-zinc-100 hover:bg-[#202329] transition-colors"
             title={isExpanded ? "Collapse" : "Expand"}
           >
             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -136,9 +136,9 @@ export function EconomicNewsCard({ events, tradeDate }: EconomicNewsCardProps) {
 
       {/* NY Open Caution Alert */}
       {openWindowAlerts.length > 0 && (
-        <div className="px-3.5 py-2 bg-amber-500/10 border-b border-amber-500/20 text-amber-300 text-xs flex items-center space-x-2">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span className="font-mono text-[11px]">
+        <div className="px-4 py-2.5 bg-amber-500/10 text-amber-200 text-xs flex items-center space-x-2">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+          <span className="text-xs">
             {openWindowAlerts.length} high-impact release near open window. Stand aside or wait for retrace.
           </span>
         </div>
@@ -146,9 +146,9 @@ export function EconomicNewsCard({ events, tradeDate }: EconomicNewsCardProps) {
 
       {/* Events List */}
       {isExpanded && (
-        <div className="divide-y divide-zinc-800/60 max-h-[420px] overflow-y-auto">
+        <div className="p-2 space-y-1 max-h-[420px] overflow-y-auto">
           {filteredEvents.length === 0 ? (
-            <div className="p-6 text-center text-xs text-zinc-500 font-mono">
+            <div className="p-6 text-center text-xs text-[#94A3B8]">
               No matching economic events.
             </div>
           ) : (
@@ -159,52 +159,52 @@ export function EconomicNewsCard({ events, tradeDate }: EconomicNewsCardProps) {
               return (
                 <div
                   key={evt.id}
-                  className={`p-3 transition-colors ${
+                  className={`p-3 rounded-lg transition-colors ${
                     isPassed
-                      ? "opacity-40 grayscale bg-zinc-950/40"
+                      ? "opacity-45 bg-[#14161B]/60"
                       : isRed
-                      ? "bg-rose-500/5 hover:bg-zinc-800/40"
-                      : "hover:bg-zinc-800/40"
+                      ? "bg-rose-500/[0.04] hover:bg-[#202329]"
+                      : "hover:bg-[#202329]"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start space-x-2 min-w-0">
                       <Folder
                         className={`w-3.5 h-3.5 mt-0.5 shrink-0 fill-current ${
-                          isPassed ? "text-zinc-600" : isRed ? "text-rose-400" : "text-amber-400"
+                          isPassed ? "text-zinc-600" : isRed ? "text-[#FB7185]" : "text-amber-300"
                         }`}
                       />
-                      <div className="min-w-0 space-y-0.5 font-mono">
-                        <div className="flex items-center space-x-1.5 text-[11px]">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center space-x-2 text-xs">
                           <span
-                            className={`font-semibold tabular-nums ${
+                            className={`font-mono font-medium tabular-nums ${
                               isPassed ? "text-zinc-500" : "text-zinc-200"
                             }`}
                           >
                             {convertETTime(evt.timeET, evt.date)}
                           </span>
-                          <span className="text-zinc-600">|</span>
-                          <span className="text-zinc-400 font-sans font-medium text-xs truncate">
+                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-300 font-medium truncate">
                             {evt.event}
                           </span>
                         </div>
 
                         {/* Forecast / Prev / Actual */}
-                        <div className="flex items-center space-x-3 text-[10px] text-zinc-500 tabular-nums">
-                          {evt.forecast && <span>Frc: <strong className="text-zinc-300">{evt.forecast}</strong></span>}
-                          {evt.previous && <span>Prv: <strong className="text-zinc-300">{evt.previous}</strong></span>}
-                          {evt.actual && <span>Act: <strong className="text-zinc-100 font-bold">{evt.actual}</strong></span>}
+                        <div className="flex items-center space-x-3 text-[11px] font-mono text-[#94A3B8] tabular-nums">
+                          {evt.forecast && <span>Frc: <strong className="text-zinc-200">{evt.forecast}</strong></span>}
+                          {evt.previous && <span>Prv: <strong className="text-zinc-200">{evt.previous}</strong></span>}
+                          {evt.actual && <span>Act: <strong className="text-zinc-100 font-semibold">{evt.actual}</strong></span>}
                         </div>
                       </div>
                     </div>
 
                     <span
-                      className={`shrink-0 px-1.5 py-0.2 rounded text-[9px] font-mono font-semibold uppercase ${
+                      className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium ${
                         isPassed
-                          ? "bg-zinc-800 text-zinc-500"
+                          ? "bg-white/[0.05] text-zinc-500"
                           : isRed
-                          ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                          : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                          ? "bg-rose-500/10 text-[#FB7185]"
+                          : "bg-amber-500/10 text-amber-300"
                       }`}
                     >
                       {isPassed ? "Passed" : isRed ? "High" : "Med"}

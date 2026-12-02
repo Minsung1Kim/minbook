@@ -652,29 +652,29 @@ export default function MinBookChart({
       width: initialWidth,
       height: initialHeight,
       layout: {
-        background: { type: ColorType.Solid, color: "#09090b" },
-        textColor: "#a1a1aa",
+        background: { type: ColorType.Solid, color: "#14161B" },
+        textColor: "#94a3b8",
         fontFamily: "var(--font-geist-mono), monospace, ui-monospace, sans-serif",
         fontSize: 11
       },
       grid: {
-        vertLines: { color: "rgba(39, 39, 42, 0.45)", style: LineStyle.Dotted },
-        horzLines: { color: "rgba(39, 39, 42, 0.45)", style: LineStyle.Dotted }
+        vertLines: { color: "rgba(255, 255, 255, 0.04)", style: LineStyle.Dotted },
+        horzLines: { color: "rgba(255, 255, 255, 0.04)", style: LineStyle.Dotted }
       },
       crosshair: {
         mode: CrosshairMode.Normal, // Free movement anywhere on canvas (allows trader to freely observe price levels & stops)
         vertLine: {
-          color: "rgba(161, 161, 170, 0.4)",
+          color: "rgba(148, 163, 184, 0.4)",
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: "#18181b",
+          labelBackgroundColor: "#202329",
           labelVisible: true
         },
         horzLine: {
-          color: "rgba(161, 161, 170, 0.4)",
+          color: "rgba(148, 163, 184, 0.4)",
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: "#18181b",
+          labelBackgroundColor: "#202329",
           labelVisible: true
         }
       },
@@ -741,12 +741,12 @@ export default function MinBookChart({
 
     // 1. Candlestick Series (v5 API: chart.addSeries(CandlestickSeries, ...))
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: "#10b981",
-      downColor: "#f43f5e",
-      borderUpColor: "#10b981",
-      borderDownColor: "#f43f5e",
-      wickUpColor: "#10b981",
-      wickDownColor: "#f43f5e",
+      upColor: "#34D399",
+      downColor: "#FB7185",
+      borderUpColor: "#34D399",
+      borderDownColor: "#FB7185",
+      wickUpColor: "#34D399",
+      wickDownColor: "#FB7185",
       priceLineVisible: true,
       lastValueVisible: true,
       priceFormat: {
@@ -1973,31 +1973,31 @@ export default function MinBookChart({
   const latencyBadgeText = isDelayed ? "DELAYED 10–15m CME" : "LIVE PROXY";
 
   return (
-    <div className="rounded-lg bg-zinc-950 border border-zinc-800/80 overflow-hidden flex flex-col">
+    <div className="rounded-xl bg-[#191B20] overflow-hidden flex flex-col">
       {/* 1. Header Toolbar */}
-      <div className="px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      <div className="px-4 py-3 border-b border-white/[0.06] bg-[#191B20] flex flex-wrap items-center justify-between gap-2.5 text-xs">
         {/* Left: Title & Instrument & Timeframe Switcher */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center space-x-1.5 font-mono">
-            <span className="font-semibold text-zinc-100 tracking-tight text-xs">
+          <div className="flex items-center space-x-2">
+            <span className="font-medium text-zinc-100 text-[13px]">
               NQ Market Structure
             </span>
-            <span className="px-1.5 py-0.2 rounded bg-zinc-900 text-zinc-400 text-[10px] border border-zinc-800">
+            <span className="px-2 py-0.5 rounded-full bg-[#14161B] text-[#94A3B8] font-mono text-[11px]">
               {quote.symbol}
             </span>
             {replayCutoffMs && (
-              <div className="flex items-center space-x-1">
-                <span className="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 text-[10px] border border-amber-500/30 font-semibold">
-                  REPLAY {replayLabel || ""}
+              <div className="flex items-center space-x-1.5">
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 font-mono text-[11px] font-medium">
+                  Replay {replayLabel || ""}
                 </span>
                 {onToggleReplayOutcome && (
                   <button
                     type="button"
                     onClick={onToggleReplayOutcome}
-                    className={`px-1.5 py-0.2 rounded text-[10px] border transition-colors ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors ${
                       showReplayOutcome
-                        ? "bg-sky-500/15 text-sky-300 border-sky-500/30 font-semibold"
-                        : "bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-zinc-200"
+                        ? "bg-sky-500/15 text-sky-300"
+                        : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200"
                     }`}
                     title="Toggle seeing candles after the selected replay hour"
                   >
@@ -2009,23 +2009,23 @@ export default function MinBookChart({
           </div>
 
           {/* Timeframe Switcher (1m / 3m / 5m / 15m / 1h / 4h) */}
-          <div className="flex items-center rounded bg-zinc-900 p-0.5 border border-zinc-800">
+          <div className="flex items-center rounded-lg bg-[#14161B] p-0.5">
             {(["1m", "3m", "5m", "15m", "1h", "4h"] as const).map((tf) => (
               <button
                 key={tf}
                 onClick={() => handleSelectTimeframe(tf)}
                 disabled={loadingTimeframe}
-                className={`px-2 py-0.5 rounded text-[11px] font-mono font-medium transition-colors ${
+                className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-medium transition-colors ${
                   timeframe === tf
-                    ? "bg-zinc-700 text-zinc-100 font-bold shadow-xs"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100 font-semibold"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 {tf}
               </button>
             ))}
             {loadingTimeframe && (
-              <RefreshCw className="w-3 h-3 text-zinc-400 animate-spin ml-1 mr-1" />
+              <RefreshCw className="w-3 h-3 text-[#94A3B8] animate-spin ml-1 mr-1" />
             )}
           </div>
 
@@ -2033,10 +2033,10 @@ export default function MinBookChart({
             <button
               type="button"
               onClick={handleToggleSessionScope}
-              className={`px-2 py-0.5 rounded text-[11px] font-mono font-medium border transition-colors ${
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium transition-colors ${
                 sessionScope === "RTH"
-                  ? "bg-sky-500/15 border-sky-500/40 text-sky-300 font-semibold"
-                  : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                  ? "bg-sky-500/15 text-sky-300 font-semibold"
+                  : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200"
               }`}
               title="Toggle 24h Globex (ETH) vs Regular Trading Hours 09:30–16:00 ET (RTH)"
             >
@@ -2046,13 +2046,13 @@ export default function MinBookChart({
         </div>
 
         {/* Right: Layer Toggle Pills */}
-        <div className="flex items-center overflow-x-auto no-scrollbar gap-1 text-[11px] font-mono py-0.5 max-w-full">
+        <div className="flex items-center overflow-x-auto no-scrollbar gap-1.5 text-[11px] py-0.5 max-w-full">
           <button
             onClick={() => toggleLayer("liquidity")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
               layers.liquidity
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Toggle PDH, PDL, ONH, ONL Liquidity levels"
           >
@@ -2061,10 +2061,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("retrace")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
               layers.retrace
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Toggle PDC, ON Mid, HTF 50%, HTF 61.8% GP"
           >
@@ -2073,10 +2073,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("vwap")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
               layers.vwap
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Toggle Session VWAP / TWAP overlay"
           >
@@ -2085,10 +2085,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("zones")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
               layers.zones
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Toggle 09:30-10:00 Window and Retrace Zone boxes"
           >
@@ -2097,10 +2097,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("subSessions")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
               layers.subSessions
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Toggle London and Asia highs and lows"
           >
@@ -2109,10 +2109,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("volatility")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
               layers.volatility
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Toggle Straddle and 1-SD Volatility range bands"
           >
@@ -2121,10 +2121,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("gex")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
               layers.gex
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Toggle GEX Flip, Call Wall, Put Wall & Top Gamma strikes"
           >
@@ -2133,10 +2133,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("footprint")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
               layers.footprint
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Free 1m-Derived Intrabar Delta Proxy"
           >
@@ -2145,10 +2145,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("smt")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors flex items-center space-x-1 ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors flex items-center space-x-1 ${
               layers.smt
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Toggle SMT NQ vs ES dotted line"
           >
@@ -2156,8 +2156,8 @@ export default function MinBookChart({
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   brief.sessionMetrics.smtDivergence.direction === "BULLISH"
-                    ? "bg-emerald-400"
-                    : "bg-rose-400"
+                    ? "bg-[#34D399]"
+                    : "bg-[#FB7185]"
                 }`}
               />
             )}
@@ -2166,10 +2166,10 @@ export default function MinBookChart({
 
           <button
             onClick={() => setAllHudsHidden(!allHudsHidden)}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors flex items-center space-x-1 ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors flex items-center space-x-1 ${
               allHudsHidden
-                ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
-                : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-200 hover:bg-[#202329]"
             }`}
             title="Minimize or restore all floating HUD windows on the chart canvas"
           >
@@ -2180,18 +2180,18 @@ export default function MinBookChart({
       </div>
 
       {/* 1B. Simple Chart Drawing Tools Bar (Cursor, Straight H-Line, Square, Type) */}
-      <div className="px-3.5 py-1.5 border-b border-zinc-800/80 bg-zinc-950/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-        <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[10px] uppercase tracking-wider text-zinc-500 mr-1 hidden sm:inline">
+      <div className="px-4 py-2 border-b border-white/[0.06] bg-[#16181D] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-medium text-[#94A3B8] mr-1 hidden sm:inline">
             Draw:
           </span>
           <button
             type="button"
             onClick={() => handleSelectTool("cursor")}
-            className={`px-2 py-0.5 rounded border transition-colors flex items-center space-x-1 ${
+            className={`px-2.5 py-1 rounded-lg transition-colors flex items-center space-x-1 font-medium ${
               activeTool === "cursor"
-                ? "bg-zinc-800 border-zinc-600 text-zinc-100 font-semibold"
-                : "bg-zinc-900/50 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "bg-[#191B20] text-[#94A3B8] hover:text-zinc-200"
             }`}
             title="Pan and inspect chart"
           >
@@ -2202,10 +2202,10 @@ export default function MinBookChart({
           <button
             type="button"
             onClick={() => handleSelectTool(activeTool === "hline" ? "cursor" : "hline")}
-            className={`px-2 py-0.5 rounded border transition-colors flex items-center space-x-1 ${
+            className={`px-2.5 py-1 rounded-lg transition-colors flex items-center space-x-1 font-medium ${
               activeTool === "hline"
-                ? "bg-sky-500/20 border-sky-500/50 text-sky-300 font-semibold"
-                : "bg-zinc-900/50 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-sky-500/15 text-sky-300"
+                : "bg-[#191B20] text-[#94A3B8] hover:text-zinc-200"
             }`}
             title="Click chart to draw a straight horizontal line"
           >
@@ -2216,10 +2216,10 @@ export default function MinBookChart({
           <button
             type="button"
             onClick={() => handleSelectTool(activeTool === "rect" ? "cursor" : "rect")}
-            className={`px-2 py-0.5 rounded border transition-colors flex items-center space-x-1 ${
+            className={`px-2.5 py-1 rounded-lg transition-colors flex items-center space-x-1 font-medium ${
               activeTool === "rect"
-                ? "bg-sky-500/20 border-sky-500/50 text-sky-300 font-semibold"
-                : "bg-zinc-900/50 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-sky-500/15 text-sky-300"
+                : "bg-[#191B20] text-[#94A3B8] hover:text-zinc-200"
             }`}
             title="Drag or click two corners to draw a box/square"
           >
@@ -2230,10 +2230,10 @@ export default function MinBookChart({
           <button
             type="button"
             onClick={() => handleSelectTool(activeTool === "text" ? "cursor" : "text")}
-            className={`px-2 py-0.5 rounded border transition-colors flex items-center space-x-1 ${
+            className={`px-2.5 py-1 rounded-lg transition-colors flex items-center space-x-1 font-medium ${
               activeTool === "text"
-                ? "bg-sky-500/20 border-sky-500/50 text-sky-300 font-semibold"
-                : "bg-zinc-900/50 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                ? "bg-sky-500/15 text-sky-300"
+                : "bg-[#191B20] text-[#94A3B8] hover:text-zinc-200"
             }`}
             title="Click chart to type a note"
           >
@@ -2242,7 +2242,7 @@ export default function MinBookChart({
           </button>
 
           {/* 4-Color Dots (styles active/selected drawing or next drawing) */}
-          <div className="flex items-center space-x-1 pl-1.5 ml-1 border-l border-zinc-800">
+          <div className="flex items-center space-x-1.5 pl-2 ml-1 border-l border-white/[0.06]">
             {(Object.keys(DRAWING_COLOR_PALETTE) as ChartDrawingColor[]).map((col) => {
               const p = DRAWING_COLOR_PALETTE[col];
               const isSelected = (selectedDrawing?.color || drawingColor) === col;
@@ -2374,7 +2374,7 @@ export default function MinBookChart({
         }}
         onDoubleClick={handleCanvasDoubleClick}
         style={{ cursor: activeTool === "cursor" ? canvasCursor : "crosshair" }}
-        className="relative w-full h-[320px] sm:h-[440px] lg:h-[540px] xl:h-[600px] 2xl:h-[660px] bg-[#09090b]"
+        className="relative w-full h-[320px] sm:h-[440px] lg:h-[540px] xl:h-[600px] 2xl:h-[660px] bg-[#14161B]"
       >
         {/* Top-Right GEX Regime HUD Card */}
         {layers.gex && brief.gex && !allHudsHidden && (
@@ -2385,68 +2385,68 @@ export default function MinBookChart({
             {isGexMinimized ? (
               <button
                 onClick={() => setIsGexMinimized(false)}
-                className="px-2.5 py-1 rounded bg-zinc-950/95 hover:bg-zinc-900 border border-zinc-800 text-zinc-300 font-mono text-[11px] flex items-center space-x-1.5 shadow-md transition-colors"
+                className="px-2.5 py-1 rounded-full bg-[#191B20]/95 hover:bg-[#202329] text-zinc-300 text-[11px] flex items-center space-x-1.5 shadow-md transition-colors"
                 title="Expand Dealer Gamma (GEX) Window"
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    brief.gex.netGammaRegime === "POSITIVE_GAMMA" ? "bg-emerald-400" : "bg-rose-400"
+                    brief.gex.netGammaRegime === "POSITIVE_GAMMA" ? "bg-[#34D399]" : "bg-[#FB7185]"
                   }`}
                 />
-                <span className="font-semibold">
+                <span className="font-medium">
                   GEX: {brief.gex.netGammaRegime === "POSITIVE_GAMMA" ? "+Γ Dampened" : "-Γ Expansion"}
                 </span>
-                <span className="text-zinc-400 font-normal">
+                <span className="text-[#94A3B8] font-mono tabular-nums">
                   Flip: {brief.gex.gammaFlipNq > 0 ? brief.gex.gammaFlipNq.toFixed(0) : "N/A"}
                 </span>
-                <Plus className="w-3 h-3 text-zinc-400 ml-0.5" />
+                <Plus className="w-3 h-3 text-[#94A3B8] ml-0.5" />
               </button>
             ) : (
-              <div className="p-2.5 rounded bg-zinc-950/95 border border-zinc-800 shadow-xl font-mono text-[11px] space-y-1.5">
-                <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 pb-1">
-                  <span className="text-zinc-400 font-mono text-[11px] uppercase tracking-wider font-semibold">
+              <div className="p-3 rounded-xl bg-[#191B20]/95 backdrop-blur-sm shadow-xl text-[11px] space-y-2">
+                <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-1.5">
+                  <span className="text-[#94A3B8] text-xs font-medium">
                     Dealer Gamma (GEX)
                   </span>
                   <div className="flex items-center space-x-1.5">
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[11px] font-bold border ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                         brief.gex.netGammaRegime === "POSITIVE_GAMMA"
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                          : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                          ? "bg-emerald-500/10 text-[#34D399]"
+                          : "bg-rose-500/10 text-[#FB7185]"
                       }`}
                     >
                       {brief.gex.netGammaRegime === "POSITIVE_GAMMA" ? "+Γ Dampened" : "-Γ Expansion"}
                     </span>
                     <button
                       onClick={() => setIsGexMinimized(true)}
-                      className="p-0.5 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                      className="p-0.5 rounded hover:bg-[#202329] text-[#94A3B8] hover:text-white transition-colors"
                       title="Minimize Dealer Gamma window"
                     >
                       <Minus className="w-3 h-3" />
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-[11px] pt-0.5">
+                <div className="grid grid-cols-3 gap-2.5 text-[11px] pt-0.5">
                   <div>
-                    <div className="text-zinc-500 text-[11px]">γ FLIP</div>
-                    <div className="text-zinc-200 font-bold tabular-nums">
+                    <div className="text-[#94A3B8] text-[11px]">γ Flip</div>
+                    <div className="text-zinc-200 font-mono font-semibold tabular-nums">
                       {brief.gex.gammaFlipNq > 0 ? brief.gex.gammaFlipNq.toFixed(1) : "N/A"}
                     </div>
                   </div>
                   <div>
-                    <div className="text-zinc-500 text-[11px]">CALL WALL</div>
-                    <div className="text-emerald-400 font-bold tabular-nums">
+                    <div className="text-[#94A3B8] text-[11px]">Call Wall</div>
+                    <div className="text-[#34D399] font-mono font-semibold tabular-nums">
                       {brief.gex.callWallNq > 0 ? brief.gex.callWallNq.toFixed(1) : "N/A"}
                     </div>
                   </div>
                   <div>
-                    <div className="text-zinc-500 text-[11px]">PUT WALL</div>
-                    <div className="text-rose-400 font-bold tabular-nums">
+                    <div className="text-[#94A3B8] text-[11px]">Put Wall</div>
+                    <div className="text-[#FB7185] font-mono font-semibold tabular-nums">
                       {brief.gex.putWallNq > 0 ? brief.gex.putWallNq.toFixed(1) : "N/A"}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-zinc-800/60 tabular-nums">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pt-1 border-t border-white/[0.06] tabular-nums">
                   <span>0DTE: ${(brief.gex.zeroDteNetGex / 1e6).toFixed(1)}M</span>
                   <span>Basis: {brief.gex.basisRatio.toFixed(3)}x</span>
                 </div>
@@ -2464,39 +2464,39 @@ export default function MinBookChart({
             {isOhlcMinimized ? (
               <button
                 onClick={() => setIsOhlcMinimized(false)}
-                className="px-2.5 py-1 rounded bg-zinc-950/95 hover:bg-zinc-900 border border-zinc-800 text-zinc-300 font-mono text-[11px] flex items-center space-x-2 shadow-md transition-colors pointer-events-auto self-start"
+                className="px-2.5 py-1 rounded-full bg-[#191B20]/95 hover:bg-[#202329] text-zinc-300 text-[11px] flex items-center space-x-2 shadow-md transition-colors pointer-events-auto self-start"
                 title="Expand Bar OHLC Strip"
               >
-                <span className="text-zinc-400 font-sans font-semibold">OHLC:</span>
-                <span className="text-zinc-400">{quote.symbol}</span>
-                <strong className="text-white font-mono">{quote.price.toFixed(2)}</strong>
-                <Plus className="w-3 h-3 text-zinc-400 ml-1" />
+                <span className="text-[#94A3B8] font-medium">OHLC:</span>
+                <span className="text-[#94A3B8] font-mono">{quote.symbol}</span>
+                <strong className="text-white font-mono tabular-nums">{quote.price.toFixed(2)}</strong>
+                <Plus className="w-3 h-3 text-[#94A3B8] ml-1" />
               </button>
             ) : (
-              <div className="p-1.5 px-2.5 rounded bg-zinc-950/95 border border-zinc-800 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono tabular-nums shadow-lg pointer-events-auto">
+              <div className="p-1.5 px-3 rounded-xl bg-[#191B20]/95 backdrop-blur-sm flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono tabular-nums shadow-lg pointer-events-auto">
                 {crosshairOHLC ? (
                   <>
-                    <span className="text-zinc-400">{crosshairOHLC.timeStr}</span>
+                    <span className="text-[#94A3B8]">{crosshairOHLC.timeStr}</span>
                     <span className="text-zinc-600">|</span>
                     <span>
-                      <strong className="text-zinc-500 font-normal">O:</strong>{" "}
+                      <strong className="text-[#94A3B8] font-normal">O:</strong>{" "}
                       <span className="text-zinc-100">{crosshairOHLC.open.toFixed(2)}</span>
                     </span>
                     <span>
-                      <strong className="text-zinc-500 font-normal">H:</strong>{" "}
+                      <strong className="text-[#94A3B8] font-normal">H:</strong>{" "}
                       <span className="text-zinc-100">{crosshairOHLC.high.toFixed(2)}</span>
                     </span>
                     <span>
-                      <strong className="text-zinc-500 font-normal">L:</strong>{" "}
+                      <strong className="text-[#94A3B8] font-normal">L:</strong>{" "}
                       <span className="text-zinc-100">{crosshairOHLC.low.toFixed(2)}</span>
                     </span>
                     <span>
-                      <strong className="text-zinc-500 font-normal">C:</strong>{" "}
+                      <strong className="text-[#94A3B8] font-normal">C:</strong>{" "}
                       <span className="text-zinc-100">{crosshairOHLC.close.toFixed(2)}</span>
                     </span>
                     <span
                       className={`font-semibold ${
-                        crosshairOHLC.change >= 0 ? "text-emerald-400" : "text-rose-400"
+                        crosshairOHLC.change >= 0 ? "text-[#34D399]" : "text-[#FB7185]"
                       }`}
                     >
                       {crosshairOHLC.change >= 0 ? "+" : ""}
@@ -2507,11 +2507,11 @@ export default function MinBookChart({
                       <>
                         <span className="text-zinc-600">|</span>
                         <span className="flex items-center space-x-1">
-                          <span className="text-zinc-400 font-mono text-[11px] font-semibold">CURSOR:</span>
+                          <span className="text-[#94A3B8] font-sans text-[11px] font-medium">Cursor:</span>
                           <strong className="text-white font-mono">{freeCursor.price.toFixed(2)}</strong>
                           <span
                             className={`font-mono text-[11px] ${
-                              freeCursor.dist! >= 0 ? "text-emerald-400" : "text-rose-400"
+                              freeCursor.dist! >= 0 ? "text-[#34D399]" : "text-[#FB7185]"
                             }`}
                           >
                             ({freeCursor.dist! >= 0 ? "+" : ""}{freeCursor.dist!.toFixed(1)} pts)
@@ -2524,28 +2524,28 @@ export default function MinBookChart({
                   <>
                     {freeCursor.price !== null ? (
                       <span className="flex items-center space-x-1.5">
-                        <span className="text-zinc-400 font-mono text-[11px] font-semibold">FREE CURSOR:</span>
+                        <span className="text-[#94A3B8] font-sans text-[11px] font-medium">Cursor:</span>
                         <strong className="text-white font-mono">{freeCursor.price.toFixed(2)}</strong>
                         <span
                           className={`font-mono text-[11px] ${
-                            freeCursor.dist! >= 0 ? "text-emerald-400" : "text-rose-400"
+                            freeCursor.dist! >= 0 ? "text-[#34D399]" : "text-[#FB7185]"
                           }`}
                         >
                           ({freeCursor.dist! >= 0 ? "+" : ""}{freeCursor.dist!.toFixed(1)} pts vs quote)
                         </span>
                       </span>
                     ) : (
-                      <span className="text-zinc-400 text-[11px]">Hover crosshair over chart to observe price & OHLC</span>
+                      <span className="text-[#94A3B8] font-sans text-[11px]">Hover crosshair over chart to observe price &amp; OHLC</span>
                     )}
                   </>
                 )}
 
                 {/* Latency badge */}
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-medium border ${
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-sans font-medium ${
                     isDelayed
-                      ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
-                      : "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                      ? "bg-amber-500/10 text-amber-300"
+                      : "bg-emerald-500/10 text-[#34D399]"
                   }`}
                 >
                   {latencyBadgeText}
@@ -2554,7 +2554,7 @@ export default function MinBookChart({
                 {/* Minimize Button */}
                 <button
                   onClick={() => setIsOhlcMinimized(true)}
-                  className="ml-auto p-0.5 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                  className="ml-auto p-0.5 rounded hover:bg-[#202329] text-[#94A3B8] hover:text-white transition-colors"
                   title="Minimize OHLC strip"
                 >
                   <Minus className="w-3 h-3" />
@@ -2563,19 +2563,19 @@ export default function MinBookChart({
             )}
 
           {/* Nearest Structural Levels Magnet / Retrace HUD Pill */}
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono pointer-events-auto">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] pointer-events-auto">
             {nearestInfo.nearestMagnet && (
-              <div className="px-2 py-0.5 rounded bg-zinc-950/95 border border-zinc-800 text-zinc-300 flex items-center space-x-1.5">
-                <span className="text-zinc-500 font-mono text-[11px]">Magnet:</span>
-                <strong className="text-rose-400 font-medium">
+              <div className="px-2.5 py-0.5 rounded-full bg-[#191B20]/95 text-zinc-300 flex items-center space-x-1.5">
+                <span className="text-[#94A3B8]">Magnet:</span>
+                <strong className="text-[#FB7185] font-mono font-medium tabular-nums">
                   {nearestInfo.nearestMagnet.shortName} ({nearestInfo.nearestMagnet.price.toFixed(1)})
                 </strong>
                 <span
-                  className={
+                  className={`font-mono tabular-nums ${
                     nearestInfo.nearestMagnet.distancePoints >= 0
-                      ? "text-emerald-400"
-                      : "text-rose-400"
-                  }
+                      ? "text-[#34D399]"
+                      : "text-[#FB7185]"
+                  }`}
                 >
                   {nearestInfo.nearestMagnet.distancePoints >= 0 ? "+" : ""}
                   {nearestInfo.nearestMagnet.distancePoints.toFixed(1)} pts
@@ -2584,17 +2584,17 @@ export default function MinBookChart({
             )}
 
             {nearestInfo.nearestRetrace && (
-              <div className="px-2 py-0.5 rounded bg-zinc-950/95 border border-zinc-800 text-zinc-300 flex items-center space-x-1.5">
-                <span className="text-zinc-500 font-mono text-[11px]">Retrace:</span>
-                <strong className="text-emerald-400 font-medium">
+              <div className="px-2.5 py-0.5 rounded-full bg-[#191B20]/95 text-zinc-300 flex items-center space-x-1.5">
+                <span className="text-[#94A3B8]">Retrace:</span>
+                <strong className="text-[#34D399] font-mono font-medium tabular-nums">
                   {nearestInfo.nearestRetrace.shortName} ({nearestInfo.nearestRetrace.price.toFixed(1)})
                 </strong>
                 <span
-                  className={
+                  className={`font-mono tabular-nums ${
                     nearestInfo.nearestRetrace.distancePoints >= 0
-                      ? "text-emerald-400"
-                      : "text-rose-400"
-                  }
+                      ? "text-[#34D399]"
+                      : "text-[#FB7185]"
+                  }`}
                 >
                   {nearestInfo.nearestRetrace.distancePoints >= 0 ? "+" : ""}
                   {nearestInfo.nearestRetrace.distancePoints.toFixed(1)} pts
@@ -2604,15 +2604,15 @@ export default function MinBookChart({
 
             {/* Focused Level Tag */}
             {focusedLevel && (
-              <div className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200 flex items-center space-x-1.5">
-                <span className="font-mono font-semibold text-[11px] text-zinc-400">★ FOCUSED:</span>
+              <div className="px-2.5 py-0.5 rounded-full bg-[#202329] text-zinc-200 flex items-center space-x-1.5">
+                <span className="font-medium text-[#94A3B8]">Focused:</span>
                 <span className="font-semibold">{focusedLevel.shortName}</span>
-                <span>({focusedLevel.price.toFixed(2)})</span>
-                <span className="text-zinc-400">[{focusedLevel.role}]</span>
+                <span className="font-mono tabular-nums">({focusedLevel.price.toFixed(2)})</span>
+                <span className="text-[#94A3B8]">[{focusedLevel.role}]</span>
                 {onClearFocusedLevel && (
                   <button
                     onClick={onClearFocusedLevel}
-                    className="ml-1 text-zinc-400 hover:text-white"
+                    className="ml-1 text-[#94A3B8] hover:text-white"
                     title="Clear level focus"
                   >
                     <X className="w-3 h-3" />
@@ -2701,38 +2701,44 @@ export default function MinBookChart({
       </div>
 
       {/* 3. Bottom Summary Strip */}
-      <div className="px-3.5 py-2 border-t border-zinc-800/80 bg-zinc-950/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 font-mono">
+      <div className="px-4 py-2.5 border-t border-white/[0.06] bg-[#16181D] flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex items-center space-x-1">
+          <span className="flex items-center space-x-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
-            <span>Window ({config.retraceWindowRange})</span>
+            <span>
+              Window (<span className="font-mono tabular-nums">{config.retraceWindowRange}</span>)
+            </span>
           </span>
           {layers.vwap && (
-            <span className="flex items-center space-x-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            <span className="flex items-center space-x-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
               <span>{isTwapMode ? "TWAP" : "VWAP"}</span>
             </span>
           )}
           {layers.liquidity && (
             <>
-              <span className="flex items-center space-x-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-                <span>ONH ({metrics.onh.toFixed(1)})</span>
+              <span className="flex items-center space-x-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FB7185]" />
+                <span>
+                  ONH (<span className="font-mono tabular-nums">{metrics.onh.toFixed(1)}</span>)
+                </span>
               </span>
-              <span className="flex items-center space-x-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>ONL ({metrics.onl.toFixed(1)})</span>
+              <span className="flex items-center space-x-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
+                <span>
+                  ONL (<span className="font-mono tabular-nums">{metrics.onl.toFixed(1)}</span>)
+                </span>
               </span>
             </>
           )}
 
           {layers.footprint && brief.footprint && (
-            <div className="flex items-center space-x-2 border-l border-zinc-800 pl-2">
+            <div className="flex items-center space-x-2 border-l border-white/[0.06] pl-2.5">
               <span className="flex items-center space-x-1">
-                <span className="text-[11px] text-zinc-500">CVD:</span>
+                <span className="text-[11px] text-[#94A3B8]">CVD:</span>
                 <span
-                  className={`font-semibold tabular-nums ${
-                    brief.footprint.sessionCvd >= 0 ? "text-emerald-400" : "text-rose-400"
+                  className={`font-mono font-semibold tabular-nums ${
+                    brief.footprint.sessionCvd >= 0 ? "text-[#34D399]" : "text-[#FB7185]"
                   }`}
                 >
                   {brief.footprint.sessionCvd >= 0 ? "+" : ""}
@@ -2743,12 +2749,12 @@ export default function MinBookChart({
           )}
 
           {layers.smt && brief.sessionMetrics.smtDivergence?.hasDivergence && (
-            <div className="flex items-center space-x-1.5 border-l border-zinc-800 pl-2">
+            <div className="flex items-center space-x-1.5 border-l border-white/[0.06] pl-2.5">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   brief.sessionMetrics.smtDivergence.direction === "BULLISH"
-                    ? "bg-emerald-400"
-                    : "bg-rose-400"
+                    ? "bg-[#34D399]"
+                    : "bg-[#FB7185]"
                 }`}
               />
               <span className="text-[11px]">
@@ -2756,8 +2762,8 @@ export default function MinBookChart({
                 <strong
                   className={
                     brief.sessionMetrics.smtDivergence.direction === "BULLISH"
-                      ? "text-emerald-400"
-                      : "text-rose-400"
+                      ? "text-[#34D399]"
+                      : "text-[#FB7185]"
                   }
                 >
                   {brief.sessionMetrics.smtDivergence.divergenceType}
@@ -2767,7 +2773,7 @@ export default function MinBookChart({
           )}
         </div>
 
-        <span className="text-zinc-500 text-[11px]">
+        <span className="text-[#94A3B8] text-[11px] font-mono">
           {timezone} ({timezoneCode})
         </span>
       </div>

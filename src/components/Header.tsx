@@ -1,9 +1,21 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { RefreshCw, Activity, BookOpen, Target, Clock, LogIn, LogOut, MessageSquare } from "lucide-react";
+import {
+  RefreshCw,
+  Activity,
+  BookOpen,
+  Target,
+  Clock,
+  LogIn,
+  LogOut,
+  MessageSquare,
+  ChevronDown,
+  Settings,
+  User,
+} from "lucide-react";
 import { DataStatus } from "@/types/market";
 import { UserProfile } from "@/types/app";
 import { getCMESessionInfo, CMESessionInfo } from "@/lib/market/sessionClock";
@@ -50,6 +62,25 @@ export function Header({
   const [currentTime, setCurrentTime] = useState<string>("");
   const [sessionInfo, setSessionInfo] = useState<CMESessionInfo | null>(null);
   const [currentUser, setCurrentUser] = useState<{ email?: string } | null>(null);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handlePointerDown = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -103,16 +134,16 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80 transition-colors">
-        <div className="max-w-[1640px] mx-auto px-3 sm:px-5 lg:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="sticky top-0 z-50 bg-[#111215]/90 backdrop-blur-md border-b border-white/[0.06] transition-colors">
+        <div className="max-w-[1640px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           {/* Left: Wordmark & Clean Nav */}
-          <div className="flex items-center space-x-2 sm:space-x-6 shrink-0">
+          <div className="flex items-center space-x-3 sm:space-x-6 shrink-0">
             <Link href="/" className="flex items-center space-x-2 group">
-              <span className="font-semibold text-sm tracking-tight text-zinc-100 group-hover:text-white transition-colors">
+              <span className="font-semibold text-[15px] tracking-tight text-zinc-100 group-hover:text-white transition-colors">
                 MinBook
               </span>
-              <span className="hidden sm:inline text-[11px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
-                NQ
+              <span className="hidden sm:inline text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-[#191B20] text-[#94A3B8]">
+                {selectedInstrument}
               </span>
             </Link>
 
@@ -120,10 +151,10 @@ export function Header({
             <nav className="hidden sm:flex items-center space-x-1">
               <Link
                 href="/"
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
                   pathname === "/"
-                    ? "bg-zinc-800/90 text-zinc-100 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                    ? "bg-[#202329] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-100 hover:bg-[#191B20]"
                 }`}
               >
                 Brief
@@ -131,10 +162,10 @@ export function Header({
 
               <Link
                 href="/chat"
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
                   pathname.startsWith("/chat")
-                    ? "bg-zinc-800/90 text-zinc-100 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                    ? "bg-[#202329] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-100 hover:bg-[#191B20]"
                 }`}
               >
                 Chat
@@ -142,10 +173,10 @@ export function Header({
 
               <Link
                 href="/journal"
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
                   pathname.startsWith("/journal")
-                    ? "bg-zinc-800/90 text-zinc-100 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                    ? "bg-[#202329] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-100 hover:bg-[#191B20]"
                 }`}
               >
                 P&amp;L Journal
@@ -153,10 +184,10 @@ export function Header({
 
               <Link
                 href="/performance"
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
                   pathname.startsWith("/performance")
-                    ? "bg-zinc-800/90 text-zinc-100 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                    ? "bg-[#202329] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-100 hover:bg-[#191B20]"
                 }`}
               >
                 Audit
@@ -164,10 +195,10 @@ export function Header({
 
               <Link
                 href="/calendar"
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
                   pathname.startsWith("/calendar")
-                    ? "bg-zinc-800/90 text-zinc-100 shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
+                    ? "bg-[#202329] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-100 hover:bg-[#191B20]"
                 }`}
               >
                 News Calendar
@@ -175,104 +206,82 @@ export function Header({
             </nav>
           </div>
 
-          {/* Right: Instrument, Timezone, Target Session Pill, Countdown, Latency Dot, Refresh */}
-          <div className="flex items-center space-x-1.5 sm:space-x-3 text-xs min-w-0">
+          {/* Right: Instrument, Timezone Dropdown, Combined Session+Countdown Pill, Latency, Refresh, Profile Menu */}
+          <div className="flex items-center space-x-2 text-xs min-w-0">
             {/* Instrument Toggle: NQ | MNQ */}
-            <div className="hidden sm:flex items-center p-0.5 rounded bg-zinc-900 border border-zinc-800 text-[11px] font-mono">
+            <div className="hidden sm:flex items-center p-0.5 rounded-full bg-[#191B20] text-[11px] font-mono">
               <button
                 onClick={() => onSelectInstrument("NQ")}
-                className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-full font-medium transition-colors ${
                   selectedInstrument === "NQ"
-                    ? "bg-zinc-700 text-zinc-100 font-semibold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100 font-semibold"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 NQ
               </button>
               <button
                 onClick={() => onSelectInstrument("MNQ")}
-                className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-full font-medium transition-colors ${
                   selectedInstrument === "MNQ"
-                    ? "bg-zinc-700 text-zinc-100 font-semibold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100 font-semibold"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 MNQ
               </button>
             </div>
 
-            {/* Timezone Switcher: ET | CT | PT */}
-            <div className="hidden md:flex items-center p-0.5 rounded bg-zinc-900 border border-zinc-800 text-[11px] font-mono">
-              <button
-                onClick={() => setTimezone("America/New_York")}
-                className={`px-1.5 py-0.5 rounded transition-colors ${
-                  timezone === "America/New_York"
-                    ? "bg-zinc-700 text-zinc-100 font-bold"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-                title="US Eastern (ET)"
+            {/* Compact Timezone Dropdown */}
+            <div className="hidden md:relative md:inline-flex items-center">
+              <select
+                aria-label="Select timezone"
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value as SupportedTimezone)}
+                className="appearance-none pl-2.5 pr-6 py-1 rounded-full bg-[#191B20] hover:bg-[#202329] text-[11px] font-mono font-medium text-zinc-200 cursor-pointer focus:outline-none transition-colors"
+                title="Display timezone (ET / CT / PT)"
               >
-                ET
-              </button>
-              <button
-                onClick={() => setTimezone("America/Chicago")}
-                className={`px-1.5 py-0.5 rounded transition-colors ${
-                  timezone === "America/Chicago"
-                    ? "bg-zinc-700 text-zinc-100 font-bold"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-                title="US Central (CT)"
-              >
-                CT
-              </button>
-              <button
-                onClick={() => setTimezone("America/Los_Angeles")}
-                className={`px-1.5 py-0.5 rounded transition-colors ${
-                  timezone === "America/Los_Angeles"
-                    ? "bg-zinc-700 text-zinc-100 font-bold"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-                title="US West / Pacific (PT)"
-              >
-                PT
-              </button>
+                <option value="America/New_York">ET</option>
+                <option value="America/Chicago">CT</option>
+                <option value="America/Los_Angeles">PT</option>
+              </select>
+              <ChevronDown className="w-3 h-3 text-[#94A3B8] pointer-events-none absolute right-2" />
             </div>
 
-            {/* Active Session Pill */}
+            {/* Combined Session Status & Countdown Indicator */}
             <div
-              className="hidden lg:flex items-center px-2 py-1 rounded bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-300"
+              className="flex items-center space-x-2 px-3 py-1 rounded-full bg-[#191B20] text-xs whitespace-nowrap shrink-0"
               title={sessionInfo?.activeSessionWindowHuman || "CME Futures 24/5 Session"}
             >
-              <span>
-                {sessionInfo
-                  ? `${sessionInfo.isMarketOpen ? "LIVE" : sessionInfo.activeSession === "WEEKEND" ? "CLOSED" : "BREAK"} • ${sessionInfo.activeSessionLabel}`
-                  : "CME FUTURES"}
-              </span>
-            </div>
-
-            {/* Live Countdown & Session Indicator */}
-            <div className="flex items-center space-x-1.5 px-1.5 sm:px-2 py-1 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] sm:text-[11px] tabular-nums text-zinc-300 whitespace-nowrap shrink-0">
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                   sessionInfo?.activeSession === "NY_AM" ||
                   sessionInfo?.activeSession === "NY_PM" ||
                   sessionInfo?.activeSession === "LONDON" ||
                   sessionInfo?.activeSession === "ASIA"
-                    ? "bg-emerald-400 animate-pulse"
+                    ? "bg-[#34D399]"
                     : sessionInfo?.isMarketOpen
-                    ? "bg-amber-400"
+                    ? "bg-amber-300"
                     : "bg-zinc-500"
                 }`}
               />
-              <span className="hidden md:inline lg:hidden font-semibold text-zinc-200">
-                {sessionInfo?.activeSession?.replace("_", " ") || "--"} ·
+              <span className="hidden lg:inline font-medium text-zinc-200">
+                {sessionInfo
+                  ? `${sessionInfo.isMarketOpen ? "Live" : sessionInfo.activeSession === "WEEKEND" ? "Closed" : "Break"} · ${sessionInfo.activeSessionLabel}`
+                  : "CME Futures"}
               </span>
-              <span className="font-medium">{sessionInfo?.activeSessionCountdown || "--"}</span>
+              <span className="lg:hidden font-medium text-zinc-200">
+                {sessionInfo?.activeSession?.replace("_", " ") || "--"}
+              </span>
+              <span className="text-zinc-600">·</span>
+              <span className="font-mono text-[11px] tabular-nums text-[#94A3B8]">
+                {sessionInfo?.activeSessionCountdown || "--"}
+              </span>
             </div>
 
-            {/* Subtle Data-Latency Dot */}
+            {/* Subtle Data-Latency Indicator */}
             <div
-              className="flex items-center space-x-1.5 text-[11px] font-mono text-zinc-400 pl-1"
+              className="hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-[#191B20] text-[11px] text-[#94A3B8]"
               title={
                 dataStatus === "DELAYED"
                   ? "Delayed free exchange feed (10–15m delay per CME rules)."
@@ -284,11 +293,11 @@ export function Header({
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                   dataStatus === "LIVE" || dataStatus === "DERIVED"
-                    ? "bg-emerald-500"
-                    : "bg-amber-500"
+                    ? "bg-[#34D399]"
+                    : "bg-amber-300"
                 }`}
               />
-              <span className="hidden sm:inline">
+              <span className="font-medium">
                 {dataStatus === "LIVE"
                   ? "Live"
                   : dataStatus === "DERIVED"
@@ -297,11 +306,11 @@ export function Header({
               </span>
             </div>
 
-            {/* Quiet Icon-Only Refresh Button */}
+            {/* Quiet Refresh Button */}
             <button
               onClick={onRefresh}
               disabled={isRefreshing}
-              className="p-1.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800 transition-colors disabled:opacity-50"
+              className="p-1.5 rounded-full bg-[#191B20] hover:bg-[#202329] text-[#94A3B8] hover:text-zinc-100 transition-colors disabled:opacity-50"
               title="Refresh market data"
               aria-label="Refresh data"
             >
@@ -310,91 +319,124 @@ export function Header({
               />
             </button>
 
-            {/* Auth Controls */}
+            {/* Profile Dropdown (tucks Sign Out & Settings under username) */}
             {currentUser ? (
-              <div className="flex items-center space-x-1.5 pl-2 border-l border-zinc-800">
-                <span
-                  className="hidden xl:inline text-[11px] font-mono text-zinc-400 truncate max-w-[120px]"
-                  title={currentUser.email}
-                >
-                  {currentUser.email?.split("@")[0]}
-                </span>
+              <div className="relative" ref={profileMenuRef}>
                 <button
                   type="button"
-                  onClick={handleSignOut}
-                  className="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-400 hover:text-zinc-200 transition-colors flex items-center space-x-1"
-                  title="Sign Out"
+                  onClick={() => setProfileMenuOpen((open) => !open)}
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="menu"
+                  className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-[#191B20] hover:bg-[#202329] text-xs font-medium text-zinc-200 transition-colors"
+                  title={currentUser.email}
                 >
-                  <LogOut className="w-3 h-3" />
-                  <span className="hidden sm:inline">Sign Out</span>
+                  <User className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  <span className="max-w-[110px] truncate">
+                    {currentUser.email?.split("@")[0] || "Account"}
+                  </span>
+                  <ChevronDown
+                    className={`w-3 h-3 text-[#94A3B8] transition-transform ${
+                      profileMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
+
+                {profileMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-48 rounded-xl bg-[#191B20] border border-white/[0.08] shadow-2xl p-1.5 z-50"
+                  >
+                    <div className="px-2.5 py-1.5 mb-1 border-b border-white/[0.06]">
+                      <div className="text-[11px] font-medium text-zinc-200 truncate">
+                        {currentUser.email?.split("@")[0]}
+                      </div>
+                      <div className="text-[11px] text-[#94A3B8] truncate">
+                        {currentUser.email}
+                      </div>
+                    </div>
+
+                    <Link
+                      href="/settings"
+                      role="menuitem"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-[#202329] flex items-center space-x-2 transition-colors"
+                    >
+                      <Settings className="w-3.5 h-3.5 text-[#94A3B8]" />
+                      <span>Settings</span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        handleSignOut();
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#FB7185] hover:bg-rose-500/10 flex items-center space-x-2 transition-colors mt-0.5"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="flex items-center pl-2 border-l border-zinc-800">
-                <Link
-                  href="/login"
-                  className="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-400 hover:text-zinc-200 transition-colors flex items-center space-x-1"
-                  title="Sign In"
-                >
-                  <LogIn className="w-3 h-3" />
-                  <span className="hidden sm:inline">Sign In</span>
-                </Link>
-              </div>
+              <Link
+                href="/login"
+                className="px-3 py-1 rounded-full bg-[#191B20] hover:bg-[#202329] text-xs font-medium text-zinc-200 transition-colors flex items-center space-x-1.5"
+                title="Sign In"
+              >
+                <LogIn className="w-3.5 h-3.5 text-[#94A3B8]" />
+                <span className="hidden sm:inline">Sign In</span>
+              </Link>
             )}
           </div>
         </div>
 
-        {/* Mobile / Small-Tablet Quick Control Bar (< md) so NQ/MNQ & Timezone are always reachable */}
-        <div className="md:hidden border-t border-zinc-800/60 bg-zinc-950/95 px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2 text-[11px] font-mono">
-          <div className="flex items-center space-x-1.5 min-w-0">
-            <span className="text-zinc-400 truncate">
-              {sessionInfo
-                ? `${sessionInfo.isMarketOpen ? "LIVE" : sessionInfo.activeSession === "WEEKEND" ? "CLOSED" : "BREAK"} • ${sessionInfo.activeSessionLabel}`
-                : "CME FUTURES"}
-            </span>
-          </div>
+        {/* Mobile / Small-Tablet Quick Control Bar (< md) */}
+        <div className="md:hidden border-t border-white/[0.06] bg-[#111215]/95 px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2 text-xs">
+          <span className="text-[#94A3B8] truncate font-medium">
+            {sessionInfo
+              ? `${sessionInfo.isMarketOpen ? "Live" : sessionInfo.activeSession === "WEEKEND" ? "Closed" : "Break"} · ${sessionInfo.activeSessionLabel}`
+              : "CME Futures"}
+          </span>
 
-          <div className="flex items-center space-x-1.5 shrink-0">
-            <div className="flex sm:hidden items-center p-0.5 rounded bg-zinc-900 border border-zinc-800">
+          <div className="flex items-center space-x-2 shrink-0">
+            <div className="flex sm:hidden items-center p-0.5 rounded-full bg-[#191B20] font-mono text-[11px]">
               <button
                 onClick={() => onSelectInstrument("NQ")}
-                className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                className={`px-2 py-0.5 rounded-full font-medium transition-colors ${
                   selectedInstrument === "NQ"
-                    ? "bg-zinc-700 text-zinc-100 font-semibold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100 font-semibold"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 NQ
               </button>
               <button
                 onClick={() => onSelectInstrument("MNQ")}
-                className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                className={`px-2 py-0.5 rounded-full font-medium transition-colors ${
                   selectedInstrument === "MNQ"
-                    ? "bg-zinc-700 text-zinc-100 font-semibold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100 font-semibold"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 MNQ
               </button>
             </div>
 
-            <div className="flex items-center p-0.5 rounded bg-zinc-900 border border-zinc-800">
-              {(["America/New_York", "America/Chicago", "America/Los_Angeles"] as SupportedTimezone[]).map((tzOption) => {
-                const code = tzOption === "America/New_York" ? "ET" : tzOption === "America/Chicago" ? "CT" : "PT";
-                return (
-                  <button
-                    key={tzOption}
-                    onClick={() => setTimezone(tzOption)}
-                    className={`px-1.5 py-0.5 rounded transition-colors ${
-                      timezone === tzOption
-                        ? "bg-zinc-700 text-zinc-100 font-bold"
-                        : "text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    {code}
-                  </button>
-                );
-              })}
+            <div className="relative inline-flex items-center">
+              <select
+                aria-label="Select mobile timezone"
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value as SupportedTimezone)}
+                className="appearance-none pl-2.5 pr-6 py-0.5 rounded-full bg-[#191B20] text-[11px] font-mono font-medium text-zinc-200 cursor-pointer focus:outline-none"
+              >
+                <option value="America/New_York">ET</option>
+                <option value="America/Chicago">CT</option>
+                <option value="America/Los_Angeles">PT</option>
+              </select>
+              <ChevronDown className="w-3 h-3 text-[#94A3B8] pointer-events-none absolute right-1.5" />
             </div>
           </div>
         </div>
@@ -403,7 +445,7 @@ export function Header({
       {/* Mobile Bottom Navigation Bar (< sm) - Placed outside <header> so position:fixed binds to viewport */}
       <nav
         aria-label="Mobile Navigation"
-        className="sm:hidden fixed bottom-0 left-0 right-0 z-50 h-14 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/80 px-3 flex items-center justify-around shadow-2xl safe-area-bottom"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-50 h-14 bg-[#111215]/95 backdrop-blur-md border-t border-white/[0.06] px-3 flex items-center justify-around shadow-2xl safe-area-bottom"
       >
         <Link
           href="/"

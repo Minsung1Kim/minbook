@@ -137,26 +137,26 @@ export default function CalendarPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#111215] text-zinc-100 flex flex-col font-sans">
       <Header selectedInstrument="NQ" onSelectInstrument={() => {}} />
 
-      <main className="flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 space-y-4">
+      <main className="flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
         {/* Top Macro Telemetry Bar */}
-        <div className="p-4 rounded-lg bg-zinc-900/70 border border-zinc-800/80 space-y-3">
+        <div className="p-5 rounded-xl bg-[#191B20] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <div className="flex items-center space-x-2">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-base text-zinc-100 tracking-tight">
                   News Calendar
                 </span>
-                <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white/[0.06] text-zinc-300">
                   Forex Factory Engine
                 </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-[#34D399]">
                   {timezoneCode} Synchronized
                 </span>
               </div>
-              <p className="text-xs text-zinc-400 max-w-2xl">
+              <p className="text-xs text-[#94A3B8] max-w-2xl">
                 High-impact US macroeconomic catalysts filtered and localized for NQ/MNQ futures day traders.
               </p>
             </div>
@@ -165,7 +165,7 @@ export default function CalendarPage() {
               <button
                 onClick={() => fetchCalendar(true)}
                 disabled={refreshing}
-                className="px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-mono flex items-center space-x-1.5 transition-colors disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-lg bg-[#202329] hover:bg-[#272A33] text-zinc-100 text-xs font-medium flex items-center space-x-1.5 transition-colors disabled:opacity-50"
                 title="Refresh calendar data"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-zinc-300" : ""}`} />
@@ -175,29 +175,29 @@ export default function CalendarPage() {
           </div>
 
           {/* Alert & Next Milestone Strip */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             {/* 1. Next Release */}
-            <div className="p-2.5 rounded bg-zinc-950/70 border border-zinc-800 flex items-center justify-between gap-2 text-xs font-mono">
-              <div className="space-y-0.5 min-w-0">
-                <span className="text-zinc-500 text-[11px] uppercase tracking-wider flex items-center space-x-1">
-                  <Clock className="w-3 h-3 text-zinc-400" />
+            <div className="p-4 rounded-xl bg-[#14161B] flex items-center justify-between gap-3 text-xs">
+              <div className="space-y-1 min-w-0">
+                <span className="text-[#94A3B8] text-xs font-medium flex items-center space-x-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#94A3B8]" />
                   <span>Next Catalyst</span>
                 </span>
                 {nextEvent ? (
-                  <div className="truncate text-zinc-200 font-semibold text-xs">
+                  <div className="truncate text-zinc-100 font-semibold text-xs">
                     {nextEvent.event}
                   </div>
                 ) : (
-                  <div className="text-zinc-400 text-xs">All scheduled releases completed</div>
+                  <div className="text-[#94A3B8] text-xs">All scheduled releases completed</div>
                 )}
               </div>
               {nextEvent && (
                 <div className="text-right shrink-0">
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold border ${
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium ${
                       nextEvent.folderColor === "RED"
-                        ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                        : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                        ? "bg-rose-500/10 text-[#FB7185]"
+                        : "bg-amber-500/10 text-amber-300"
                     }`}
                   >
                     {convertETTime(nextEvent.timeET)} {timezoneCode}
@@ -207,40 +207,40 @@ export default function CalendarPage() {
             </div>
 
             {/* 2. Remaining Session News Risk */}
-            <div className="p-2.5 rounded bg-zinc-950/70 border border-zinc-800 flex items-center justify-between gap-2 text-xs font-mono">
-              <div className="space-y-0.5 min-w-0">
-                <span className="text-zinc-500 text-[11px] uppercase tracking-wider flex items-center space-x-1">
-                  <ShieldAlert className="w-3 h-3 text-amber-400" />
+            <div className="p-4 rounded-xl bg-[#14161B] flex items-center justify-between gap-3 text-xs">
+              <div className="space-y-1 min-w-0">
+                <span className="text-[#94A3B8] text-xs font-medium flex items-center space-x-1.5">
+                  <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
                   <span>Today&apos;s Remaining Risk</span>
                 </span>
                 <div className="truncate text-xs">
                   {openAlerts.length > 0 ? (
-                    <span className="text-amber-400 font-bold">
+                    <span className="text-amber-300 font-semibold">
                       {openAlerts.length} release(s) still ahead today
                     </span>
                   ) : (
-                    <span className="text-emerald-400 font-medium flex items-center space-x-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                    <span className="text-[#34D399] font-medium flex items-center space-x-1">
+                      <CheckCircle2 className="w-3 h-3 text-[#34D399]" />
                       <span>Remaining session clear</span>
                     </span>
                   )}
                 </div>
               </div>
               {openAlerts.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 shrink-0">
-                  WATCH CLOCK
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-300 shrink-0">
+                  Watch Clock
                 </span>
               )}
             </div>
 
             {/* 3. Feed Status */}
-            <div className="p-2.5 rounded bg-zinc-950/70 border border-zinc-800 flex items-center justify-between gap-2 text-xs font-mono">
-              <div className="space-y-0.5">
-                <span className="text-zinc-500 text-[11px] uppercase tracking-wider">Feed Verification</span>
-                <div className="text-zinc-300 font-medium text-xs">Forex Factory Live Feed</div>
+            <div className="p-4 rounded-xl bg-[#14161B] flex items-center justify-between gap-3 text-xs">
+              <div className="space-y-1">
+                <span className="text-[#94A3B8] text-xs font-medium block">Feed Verification</span>
+                <div className="text-zinc-200 font-medium text-xs">Forex Factory Live Feed</div>
               </div>
               <div className="text-right">
-                <span className="text-[11px] text-zinc-500">
+                <span className="text-[11px] font-mono text-[#94A3B8]">
                   {lastUpdated ? `Sync ${lastUpdated}` : "Connecting..."}
                 </span>
               </div>
@@ -249,36 +249,36 @@ export default function CalendarPage() {
         </div>
 
         {/* Filter Controls Bar */}
-        <div className="px-3 sm:px-4 py-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800/80 flex flex-wrap items-center justify-between gap-2.5 text-xs font-mono">
+        <div className="px-4 py-3 rounded-xl bg-[#191B20] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {/* Time Filter */}
-            <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded p-0.5 text-[11px]">
+            <div className="flex items-center bg-[#14161B] rounded-lg p-0.5 text-xs">
               <button
                 onClick={() => setTimeFilter("TODAY")}
-                className={`px-2 py-0.5 rounded transition-colors ${
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                   timeFilter === "TODAY"
-                    ? "bg-zinc-800 text-zinc-100 font-semibold shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 Today Only
               </button>
               <button
                 onClick={() => setTimeFilter("UPCOMING")}
-                className={`px-2 py-0.5 rounded transition-colors ${
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                   timeFilter === "UPCOMING"
-                    ? "bg-zinc-800 text-zinc-100 font-semibold shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 Upcoming
               </button>
               <button
                 onClick={() => setTimeFilter("ALL")}
-                className={`px-2 py-0.5 rounded transition-colors ${
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                   timeFilter === "ALL"
-                    ? "bg-zinc-800 text-zinc-100 font-semibold shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 This Week
@@ -286,34 +286,34 @@ export default function CalendarPage() {
             </div>
 
             {/* Impact Filter */}
-            <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded p-0.5 text-[11px]">
+            <div className="flex items-center bg-[#14161B] rounded-lg p-0.5 text-xs">
               <button
                 onClick={() => setImpactFilter("RED_ORANGE")}
-                className={`px-2 py-0.5 rounded transition-colors ${
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                   impactFilter === "RED_ORANGE"
-                    ? "bg-zinc-800 text-zinc-100 font-semibold shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
-                High & Med
+                High &amp; Med
               </button>
               <button
                 onClick={() => setImpactFilter("RED_ONLY")}
-                className={`px-2 py-0.5 rounded transition-colors flex items-center space-x-1 ${
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors flex items-center space-x-1.5 ${
                   impactFilter === "RED_ONLY"
-                    ? "bg-zinc-800 text-rose-400 font-semibold shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-[#FB7185]"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FB7185]" />
                 <span>Red Only</span>
               </button>
               <button
                 onClick={() => setImpactFilter("ALL")}
-                className={`px-2 py-0.5 rounded transition-colors ${
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                   impactFilter === "ALL"
-                    ? "bg-zinc-800 text-zinc-100 font-semibold shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-[#272A33] text-zinc-100"
+                    : "text-[#94A3B8] hover:text-zinc-200"
                 }`}
               >
                 All
@@ -321,25 +321,25 @@ export default function CalendarPage() {
             </div>
           </div>
 
-          <div className="text-[11px] text-zinc-500">
-            Showing {filteredEvents.length} events • Timezone:{" "}
-            <strong className="text-zinc-300">{timezoneCode}</strong>
+          <div className="text-xs text-[#94A3B8]">
+            Showing <span className="font-mono tabular-nums">{filteredEvents.length}</span> events · Timezone:{" "}
+            <strong className="text-zinc-200 font-mono">{timezoneCode}</strong>
           </div>
         </div>
 
         {/* Schedule Table Grouped By Day */}
         {loading ? (
-          <div className="py-20 text-center space-y-2 text-zinc-500 font-mono text-xs">
-            <RefreshCw className="w-5 h-5 animate-spin mx-auto text-zinc-400" />
+          <div className="py-20 text-center space-y-2 text-[#94A3B8] text-xs">
+            <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[#94A3B8]" />
             <p>Loading Forex Factory economic releases...</p>
           </div>
         ) : groupedEvents.length === 0 ? (
-          <div className="py-16 text-center rounded-lg bg-zinc-900/40 border border-zinc-800 text-zinc-400 text-xs font-mono space-y-1">
-            <p className="font-semibold text-zinc-300">No economic events match the active filters.</p>
-            <p className="text-zinc-500">Try switching to &quot;This Week&quot; or selecting &quot;All Impacts&quot;.</p>
+          <div className="py-16 text-center rounded-xl bg-[#191B20] text-[#94A3B8] text-xs space-y-1">
+            <p className="font-medium text-zinc-200">No economic events match the active filters.</p>
+            <p>Try switching to &quot;This Week&quot; or selecting &quot;All&quot;.</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {groupedEvents.map(([dateKey, dayEvents]) => {
               const isDayPassed =
                 dateKey < todayStr ||
@@ -349,10 +349,10 @@ export default function CalendarPage() {
               return (
                 <div
                   key={dateKey}
-                  className={`rounded-lg border overflow-hidden transition-colors ${
+                  className={`rounded-xl overflow-hidden transition-colors ${
                     isDayPassed
-                      ? "bg-zinc-900/30 border-zinc-800/60"
-                      : "bg-zinc-900/70 border-zinc-800/80"
+                      ? "bg-[#191B20]/60"
+                      : "bg-[#191B20]"
                   }`}
                 >
                   {/* Date Header Strip (Clickable to toggle passed days) */}
@@ -365,30 +365,30 @@ export default function CalendarPage() {
                         }));
                       }
                     }}
-                    className={`px-4 py-2 bg-zinc-950/80 flex items-center justify-between text-xs font-mono ${
-                      isDayExpanded ? "border-b border-zinc-800/80" : ""
-                    } ${isDayPassed ? "cursor-pointer hover:bg-zinc-900/80" : ""}`}
+                    className={`px-5 py-3 flex items-center justify-between text-xs ${
+                      isDayExpanded ? "border-b border-white/[0.06]" : ""
+                    } ${isDayPassed ? "cursor-pointer hover:bg-[#202329]" : ""}`}
                   >
                     <div className="flex items-center space-x-2">
                       {isDayPassed && (
-                        <span className="px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-500 border border-zinc-700/80 text-[10px]">
-                          PASSED
+                        <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-[#94A3B8] text-[11px] font-medium">
+                          Passed
                         </span>
                       )}
                       <span
-                        className={`font-bold text-[11px] tracking-wider ${
-                          isDayPassed ? "text-zinc-500" : "text-zinc-200"
+                        className={`font-semibold text-[13px] ${
+                          isDayPassed ? "text-[#94A3B8]" : "text-zinc-100"
                         }`}
                       >
                         {formatDateHeader(dateKey)}
                       </span>
                     </div>
-                    <div className="flex items-center space-x-2 text-[11px] text-zinc-500">
+                    <div className="flex items-center space-x-2 text-xs text-[#94A3B8]">
                       <span>
-                        {dayEvents.length} {dayEvents.length === 1 ? "release" : "releases"}
+                        <span className="font-mono tabular-nums">{dayEvents.length}</span> {dayEvents.length === 1 ? "release" : "releases"}
                       </span>
                       {isDayPassed && (
-                        <span className="flex items-center space-x-1 text-zinc-400">
+                        <span className="flex items-center space-x-1 text-[#94A3B8]">
                           <span>{isDayExpanded ? "Hide" : "Show"}</span>
                           {isDayExpanded ? (
                             <ChevronUp className="w-3.5 h-3.5" />
@@ -402,21 +402,21 @@ export default function CalendarPage() {
 
                   {/* Events Table (hidden when passed day is minimized) */}
                   {isDayExpanded && (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs font-mono">
-                        <thead className="bg-zinc-950/40 text-zinc-500 text-[11px] uppercase tracking-wider border-b border-zinc-800/60">
+                    <div className="overflow-x-auto p-1.5">
+                      <table className="w-full text-left text-xs">
+                        <thead className="text-[#94A3B8] text-xs font-medium border-b border-white/[0.06]">
                           <tr>
-                            <th className="py-2 px-2.5 sm:px-3 w-24 sm:w-28">Time ({timezoneCode})</th>
-                            <th className="py-2 px-2 sm:px-2.5 w-16 sm:w-24">Impact</th>
-                            <th className="hidden sm:table-cell py-2 px-2 w-16">Cur</th>
-                            <th className="py-2 px-2.5 sm:px-3">News Event</th>
-                            <th className="py-2 px-2 sm:px-3 text-right w-16 sm:w-24">Actual</th>
-                            <th className="hidden md:table-cell py-2 px-3 text-right w-24">Forecast</th>
-                            <th className="hidden md:table-cell py-2 px-3 text-right w-24">Previous</th>
-                            <th className="py-2 px-2 text-center w-8 sm:w-10"></th>
+                            <th className="py-2.5 px-3 w-24 sm:w-28 font-medium">Time ({timezoneCode})</th>
+                            <th className="py-2.5 px-2.5 w-16 sm:w-24 font-medium">Impact</th>
+                            <th className="hidden sm:table-cell py-2.5 px-2 w-16 font-medium">Cur</th>
+                            <th className="py-2.5 px-3 font-medium">News Event</th>
+                            <th className="py-2.5 px-3 text-right w-16 sm:w-24 font-medium">Actual</th>
+                            <th className="hidden md:table-cell py-2.5 px-3 text-right w-24 font-medium">Forecast</th>
+                            <th className="hidden md:table-cell py-2.5 px-3 text-right w-24 font-medium">Previous</th>
+                            <th className="py-2.5 px-2 text-center w-8 sm:w-10"></th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/60 tabular-nums">
+                        <tbody className="tabular-nums">
                           {dayEvents.map((ev) => {
                             const passed = isEventPassed(ev.date, ev.timeET, !!ev.actual);
                             const isExpanded = expandedEventId === ev.id;
@@ -430,17 +430,17 @@ export default function CalendarPage() {
                                   onClick={() =>
                                     setExpandedEventId(isExpanded ? null : ev.id)
                                   }
-                                  className={`hover:bg-zinc-800/40 transition-colors cursor-pointer group ${
-                                    passed ? "opacity-50 bg-zinc-950/20" : ""
-                                  } ${ev.isNearOpenWindow && !passed ? "bg-amber-500/5" : ""}`}
+                                  className={`hover:bg-[#202329] transition-colors cursor-pointer group ${
+                                    passed ? "opacity-50" : ""
+                                  } ${ev.isNearOpenWindow && !passed ? "bg-amber-500/[0.04]" : ""}`}
                                 >
-                                  <td className="py-2.5 px-3 whitespace-nowrap">
+                                  <td className="py-3 px-3 whitespace-nowrap font-mono rounded-l-lg">
                                     <span
-                                      className={`font-semibold ${
+                                      className={`font-medium ${
                                         passed
-                                          ? "text-zinc-500 line-through"
+                                          ? "text-[#94A3B8] line-through"
                                           : ev.isNearOpenWindow
-                                          ? "text-amber-400 font-bold"
+                                          ? "text-amber-300 font-semibold"
                                           : "text-zinc-200"
                                       }`}
                                     >
@@ -448,44 +448,44 @@ export default function CalendarPage() {
                                     </span>
                                   </td>
 
-                                  <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                  <td className="py-3 px-2.5 whitespace-nowrap">
                                     <span
-                                      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold border ${
+                                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                                         isRed
-                                          ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                          ? "bg-rose-500/10 text-[#FB7185]"
                                           : isOrange
-                                          ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                                          : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                                          ? "bg-amber-500/10 text-amber-300"
+                                          : "bg-white/[0.06] text-[#94A3B8]"
                                       }`}
                                     >
-                                      {isRed ? "HIGH" : isOrange ? "MED" : "LOW"}
+                                      {isRed ? "High" : isOrange ? "Med" : "Low"}
                                     </span>
                                   </td>
 
-                                  <td className="hidden sm:table-cell py-2.5 px-2 text-zinc-400 font-medium">
+                                  <td className="hidden sm:table-cell py-3 px-2 text-[#94A3B8] font-mono font-medium">
                                     {ev.country}
                                   </td>
 
-                                  <td className="py-2.5 px-2.5 sm:px-3">
-                                    <div className="flex flex-wrap items-center gap-1.5">
+                                  <td className="py-3 px-3">
+                                    <div className="flex flex-wrap items-center gap-2">
                                       <span
                                         className={`font-medium ${
-                                          passed ? "text-zinc-400" : "text-zinc-100"
+                                          passed ? "text-[#94A3B8]" : "text-zinc-100"
                                         }`}
                                       >
                                         {ev.event}
                                       </span>
                                       {ev.isNearOpenWindow && (
-                                        <span className="hidden sm:inline text-[11px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                        <span className="hidden sm:inline text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300">
                                           Open Window
                                         </span>
                                       )}
                                     </div>
                                   </td>
 
-                                  <td className="py-2.5 px-2 sm:px-3 text-right">
+                                  <td className="py-3 px-3 text-right font-mono">
                                     {ev.actual ? (
-                                      <span className="font-bold text-zinc-100">
+                                      <span className="font-semibold text-zinc-100">
                                         {ev.actual}
                                       </span>
                                     ) : (
@@ -493,15 +493,15 @@ export default function CalendarPage() {
                                     )}
                                   </td>
 
-                                  <td className="hidden md:table-cell py-2.5 px-3 text-right text-zinc-300">
+                                  <td className="hidden md:table-cell py-3 px-3 text-right font-mono text-zinc-300">
                                     {ev.forecast || "—"}
                                   </td>
 
-                                  <td className="hidden md:table-cell py-2.5 px-3 text-right text-zinc-500">
+                                  <td className="hidden md:table-cell py-3 px-3 text-right font-mono text-[#94A3B8]">
                                     {ev.previous || "—"}
                                   </td>
 
-                                  <td className="py-2.5 px-2.5 text-center text-zinc-500 group-hover:text-zinc-300">
+                                  <td className="py-3 px-2.5 text-center text-[#94A3B8] group-hover:text-zinc-200 rounded-r-lg">
                                     {isExpanded ? (
                                       <ChevronUp className="w-3.5 h-3.5 mx-auto" />
                                     ) : (
@@ -511,27 +511,27 @@ export default function CalendarPage() {
                                 </tr>
 
                                 {isExpanded && (
-                                  <tr className="bg-zinc-950/60 border-t border-zinc-800/40">
-                                    <td colSpan={8} className="p-3.5 space-y-2">
-                                      <div className="p-3 rounded bg-zinc-900 border border-zinc-800 space-y-1.5 text-xs font-sans">
-                                        <div className="flex items-center space-x-1.5 text-zinc-300 font-mono text-[11px] uppercase tracking-wider">
-                                          <Zap className="w-3 h-3 text-amber-400" />
-                                          <span className="font-bold text-zinc-200">
-                                            Futures Market Impact &amp; Mechanics:
+                                  <tr>
+                                    <td colSpan={8} className="p-3">
+                                      <div className="p-4 rounded-xl bg-[#14161B] space-y-2 text-xs">
+                                        <div className="flex items-center space-x-1.5 text-zinc-200 font-medium text-xs">
+                                          <Zap className="w-3.5 h-3.5 text-amber-300" />
+                                          <span>
+                                            Futures Market Impact &amp; Mechanics
                                           </span>
                                         </div>
-                                        <div className="md:hidden grid grid-cols-3 gap-2 pb-2 mb-2 border-b border-zinc-800/70 text-[11px] font-mono">
+                                        <div className="md:hidden grid grid-cols-3 gap-2 pb-2 mb-2 border-b border-white/[0.06] text-xs">
                                           <div>
-                                            <span className="text-zinc-500 block text-[10px]">Cur</span>
-                                            <span className="text-zinc-200">{ev.country}</span>
+                                            <span className="text-[#94A3B8] block text-[11px]">Cur</span>
+                                            <span className="text-zinc-200 font-mono">{ev.country}</span>
                                           </div>
                                           <div>
-                                            <span className="text-zinc-500 block text-[10px]">Forecast</span>
-                                            <span className="text-zinc-200">{ev.forecast || "—"}</span>
+                                            <span className="text-[#94A3B8] block text-[11px]">Forecast</span>
+                                            <span className="text-zinc-200 font-mono">{ev.forecast || "—"}</span>
                                           </div>
                                           <div>
-                                            <span className="text-zinc-500 block text-[10px]">Previous</span>
-                                            <span className="text-zinc-400">{ev.previous || "—"}</span>
+                                            <span className="text-[#94A3B8] block text-[11px]">Previous</span>
+                                            <span className="text-[#94A3B8] font-mono">{ev.previous || "—"}</span>
                                           </div>
                                         </div>
                                         <p className="text-zinc-300 leading-relaxed text-xs">

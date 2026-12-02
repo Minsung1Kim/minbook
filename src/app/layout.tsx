@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Geist_Mono } from "next/font/google";
 import { TimezoneProvider } from "@/context/TimezoneContext";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const interSans = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
@@ -32,8 +32,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`dark h-full antialiased ${geistSans.variable} ${geistMono.variable}`}>
-      <body className="min-h-full bg-zinc-950 text-zinc-100 flex flex-col font-sans pb-16 sm:pb-0">
+    <html lang="en" className={`dark h-full antialiased ${interSans.variable} ${geistMono.variable}`}>
+      <body className="min-h-full bg-[#111215] text-zinc-100 flex flex-col font-sans pb-16 sm:pb-0">
         <TooltipProvider>
           <TimezoneProvider>{children}</TimezoneProvider>
         </TooltipProvider>

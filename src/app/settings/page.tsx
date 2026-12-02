@@ -141,26 +141,26 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#111215] text-zinc-100 flex flex-col font-sans">
       <Header selectedInstrument={defaultInstrument} onSelectInstrument={(i) => setDefaultInstrument(i)} />
 
-      <main className="flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-5 space-y-5">
+      <main className="flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
         {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-lg bg-zinc-900/70 border border-zinc-800/80">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-[#191B20]">
           <div>
             <div className="flex items-center space-x-2.5">
-              <Settings className="w-4 h-4 text-slate-400" />
-              <h1 className="text-lg font-semibold tracking-tight text-white">
-                Trader Settings & Risk Guardrails
+              <Settings className="w-4 h-4 text-[#94A3B8]" />
+              <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
+                Trader Settings &amp; Risk Guardrails
               </h1>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-[#94A3B8] mt-1">
               Configure personal and friend risk budgets, instrument sizing defaults, prop drawdown rules, and data feed adapters.
             </p>
           </div>
 
           {savedNotice && (
-            <div className="px-3 py-1 rounded bg-slate-800 border border-emerald-800 text-emerald-400 text-xs flex items-center space-x-1.5">
+            <div className="px-3 py-1 rounded-full bg-emerald-500/10 text-[#34D399] text-xs font-medium flex items-center space-x-1.5">
               <Check className="w-3.5 h-3.5" />
               <span>{savedNotice}</span>
             </div>
@@ -168,19 +168,19 @@ export function SettingsPage() {
         </div>
 
         {/* Profile Switcher Tabs */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3 text-xs">
-          <span className="text-slate-400 flex items-center space-x-1 mr-2">
-            <Users className="w-3.5 h-3.5 text-slate-400" />
+        <div className="flex flex-wrap items-center gap-2 pb-1 text-xs">
+          <span className="text-[#94A3B8] flex items-center space-x-1.5 mr-1 font-medium">
+            <Users className="w-3.5 h-3.5 text-[#94A3B8]" />
             <span>Profile:</span>
           </span>
           {profiles.map((p) => (
             <button
               key={p.id}
               onClick={() => selectProfile(p)}
-              className={`px-3 py-1.5 rounded font-medium transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full font-medium transition-colors ${
                 activeProfileId === p.id
-                  ? "bg-slate-800 text-white border border-slate-700"
-                  : "bg-slate-900/60 text-slate-400 hover:text-slate-200 border border-slate-800"
+                  ? "bg-zinc-100 text-[#111215] font-semibold"
+                  : "bg-[#191B20] text-[#94A3B8] hover:text-zinc-100 hover:bg-[#202329]"
               }`}
             >
               {p.name}
@@ -189,7 +189,7 @@ export function SettingsPage() {
 
           <button
             onClick={() => setShowAddFriend(!showAddFriend)}
-            className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 transition-colors text-xs flex items-center space-x-1"
+            className="px-3 py-1.5 rounded-full bg-[#191B20] hover:bg-[#202329] text-[#94A3B8] hover:text-zinc-100 transition-colors text-xs font-medium flex items-center space-x-1"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Friend Profile</span>
@@ -198,35 +198,35 @@ export function SettingsPage() {
 
         {/* Add Friend Profile Inline Form */}
         {showAddFriend && (
-          <div className="p-4 rounded-lg bg-[#0f1624] border border-slate-800 flex flex-wrap items-center gap-3 text-xs">
+          <div className="p-5 rounded-xl bg-[#191B20] flex flex-wrap items-center gap-3 text-xs">
             <div>
-              <label className="text-slate-400 block mb-1">Friend Name</label>
+              <label className="text-[#94A3B8] font-medium block mb-1">Friend Name</label>
               <input
                 type="text"
                 placeholder="e.g. Alex"
                 value={friendName}
                 onChange={(e) => setFriendName(e.target.value)}
-                className="bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-white"
+                className="bg-[#111215] rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-white/20"
               />
             </div>
             <div>
-              <label className="text-slate-400 block mb-1">Dollar Risk Budget</label>
+              <label className="text-[#94A3B8] font-medium block mb-1">Dollar Risk Budget</label>
               <input
                 type="number"
                 value={friendRisk}
                 onChange={(e) => setFriendRisk(Number(e.target.value))}
-                className="bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-white w-24 font-mono tabular-nums"
+                className="bg-[#111215] rounded-lg px-3 py-2 text-zinc-100 w-24 font-mono tabular-nums focus:outline-none focus:ring-1 focus:ring-white/20"
               />
             </div>
             <button
               onClick={handleCreateFriendProfile}
-              className="mt-5 px-3 py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold"
+              className="mt-5 px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-white text-[#111215] font-semibold transition-colors"
             >
               Create Profile
             </button>
             <button
               onClick={() => setShowAddFriend(false)}
-              className="mt-5 px-3 py-1.5 rounded bg-slate-800 text-slate-400 hover:text-slate-200"
+              className="mt-5 px-3.5 py-2 rounded-lg bg-[#202329] text-[#94A3B8] hover:text-zinc-100 transition-colors"
             >
               Cancel
             </button>
@@ -234,38 +234,38 @@ export function SettingsPage() {
         )}
 
         {/* Main Settings Form Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start text-xs">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start text-xs">
           {/* Column 1 & 2: Risk Guardrails Form */}
           <form
             onSubmit={handleSaveProfile}
-            className="lg:col-span-2 p-6 rounded-lg bg-[#0f1624] border border-slate-800 space-y-5"
+            className="lg:col-span-2 p-6 rounded-xl bg-[#191B20] space-y-5"
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <span className="text-sm font-semibold text-white flex items-center space-x-2">
-                <Shield className="w-4 h-4 text-emerald-400" />
-                <span>Risk & Sizing Budget ({name})</span>
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3.5">
+              <span className="text-sm font-semibold text-zinc-100 flex items-center space-x-2">
+                <Shield className="w-4 h-4 text-[#34D399]" />
+                <span>Risk &amp; Sizing Budget ({name})</span>
               </span>
-              <span className="text-slate-400 text-[11px]">Per-Account Guardrails</span>
+              <span className="text-[#94A3B8] text-xs">Per-Account Guardrails</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-slate-400 block mb-1">Profile Name</label>
+                <label className="text-[#94A3B8] font-medium block mb-1.5">Profile Name</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded px-3 py-2 text-white font-medium"
+                  className="w-full bg-[#111215] rounded-lg px-3 py-2 text-zinc-100 font-medium focus:outline-none focus:ring-1 focus:ring-white/20"
                   required
                 />
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Preferred Instrument</label>
+                <label className="text-[#94A3B8] font-medium block mb-1.5">Preferred Instrument</label>
                 <select
                   value={defaultInstrument}
                   onChange={(e) => setDefaultInstrument(e.target.value as "NQ" | "MNQ")}
-                  className="w-full bg-slate-900 border border-slate-800 rounded px-3 py-2 text-white font-medium"
+                  className="w-full bg-[#111215] rounded-lg px-3 py-2 text-zinc-100 font-medium focus:outline-none focus:ring-1 focus:ring-white/20"
                 >
                   <option value="NQ">NQ (E-mini Nasdaq 100 - $20/pt)</option>
                   <option value="MNQ">MNQ (Micro E-mini - $2/pt Precision)</option>
@@ -275,9 +275,9 @@ export function SettingsPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-slate-400 block mb-1 flex items-center justify-between">
+                <label className="text-[#94A3B8] font-medium mb-1.5 flex items-center justify-between">
                   <span>Risk Budget ($200–$300)</span>
-                  <strong className="text-rose-400 font-mono tabular-nums text-sm">${riskBudget}</strong>
+                  <strong className="text-[#FB7185] font-mono tabular-nums text-sm">${riskBudget}</strong>
                 </label>
                 <input
                   type="number"
@@ -286,18 +286,18 @@ export function SettingsPage() {
                   step="25"
                   value={riskBudget}
                   onChange={(e) => setRiskBudget(Number(e.target.value))}
-                  className="w-full bg-slate-900 border border-slate-800 rounded px-3 py-2 text-white font-mono tabular-nums"
+                  className="w-full bg-[#111215] rounded-lg px-3 py-2 text-zinc-100 font-mono tabular-nums focus:outline-none focus:ring-1 focus:ring-white/20"
                   required
                 />
-                <span className="text-[11px] text-slate-500 mt-1 block">
-                  Allows {(riskBudget / 20).toFixed(1)} pts on 1 NQ or {(riskBudget / 8).toFixed(1)} pts on 4 MNQ
+                <span className="text-[11px] text-[#94A3B8] mt-1.5 block">
+                  Allows <span className="font-mono tabular-nums">{(riskBudget / 20).toFixed(1)}</span> pts on 1 NQ or <span className="font-mono tabular-nums">{(riskBudget / 8).toFixed(1)}</span> pts on 4 MNQ
                 </span>
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1 flex items-center justify-between">
+                <label className="text-[#94A3B8] font-medium mb-1.5 flex items-center justify-between">
                   <span>Profit Target ($500–$600)</span>
-                  <strong className="text-emerald-400 font-mono tabular-nums text-sm">${targetBudget}</strong>
+                  <strong className="text-[#34D399] font-mono tabular-nums text-sm">${targetBudget}</strong>
                 </label>
                 <input
                   type="number"
@@ -306,53 +306,53 @@ export function SettingsPage() {
                   step="50"
                   value={targetBudget}
                   onChange={(e) => setTargetBudget(Number(e.target.value))}
-                  className="w-full bg-slate-900 border border-slate-800 rounded px-3 py-2 text-white font-mono tabular-nums"
+                  className="w-full bg-[#111215] rounded-lg px-3 py-2 text-zinc-100 font-mono tabular-nums focus:outline-none focus:ring-1 focus:ring-white/20"
                   required
                 />
-                <span className="text-[11px] text-slate-500 mt-1 block">
-                  Target Multiple: {(targetBudget / riskBudget).toFixed(2)}R
+                <span className="text-[11px] text-[#94A3B8] mt-1.5 block">
+                  Target Multiple: <span className="font-mono tabular-nums">{(targetBudget / riskBudget).toFixed(2)}R</span>
                 </span>
               </div>
             </div>
 
             {/* Prop Account Guardrails */}
-            <div className="p-4 rounded bg-slate-900/60 border border-slate-800 space-y-3">
-              <span className="text-slate-300 font-semibold text-xs block">
-                Prop Drawdown & Hard Stop Guardrails
+            <div className="p-4 rounded-xl bg-[#14161B] space-y-3">
+              <span className="text-zinc-200 font-medium text-xs block">
+                Prop Drawdown &amp; Hard Stop Guardrails
               </span>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-slate-400 block mb-1">Max Daily Loss Limit ($)</label>
+                  <label className="text-[#94A3B8] block mb-1">Max Daily Loss Limit ($)</label>
                   <input
                     type="number"
                     value={maxDailyLoss}
                     onChange={(e) => setMaxDailyLoss(Number(e.target.value))}
-                    className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-1.5 text-rose-300 font-mono tabular-nums font-semibold"
+                    className="w-full bg-[#191B20] rounded-lg px-3 py-2 text-[#FB7185] font-mono tabular-nums font-semibold focus:outline-none focus:ring-1 focus:ring-white/20"
                   />
-                  <span className="text-[11px] text-slate-500">Trading halts if touched</span>
+                  <span className="text-[11px] text-[#94A3B8] mt-1 block">Trading halts if touched</span>
                 </div>
 
                 <div>
-                  <label className="text-slate-400 block mb-1">Trailing Drawdown Alert ($)</label>
+                  <label className="text-[#94A3B8] block mb-1">Trailing Drawdown Alert ($)</label>
                   <input
                     type="number"
                     value={trailingDrawdownAlert}
                     onChange={(e) => setTrailingDrawdownAlert(Number(e.target.value))}
-                    className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-1.5 text-cyan-300 font-mono tabular-nums font-semibold"
+                    className="w-full bg-[#191B20] rounded-lg px-3 py-2 text-sky-300 font-mono tabular-nums font-semibold focus:outline-none focus:ring-1 focus:ring-white/20"
                   />
-                  <span className="text-[11px] text-slate-500">Distance to liquidation limit</span>
+                  <span className="text-[11px] text-[#94A3B8] mt-1 block">Distance to liquidation limit</span>
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="text-slate-400 block mb-1">Execution Notes</label>
+              <label className="text-[#94A3B8] font-medium block mb-1.5">Execution Notes</label>
               <textarea
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded px-3 py-2 text-slate-200"
+                className="w-full bg-[#111215] rounded-lg px-3 py-2 text-zinc-200 focus:outline-none focus:ring-1 focus:ring-white/20"
                 placeholder="Session rules: e.g. Asia/London/NY preferences, pullback criteria, max trades..."
               />
             </div>
@@ -360,7 +360,7 @@ export function SettingsPage() {
             <div className="flex justify-end pt-2">
               <button
                 type="submit"
-                className="px-4 py-2 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold flex items-center space-x-2 transition-colors"
+                className="px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-[#111215] font-semibold flex items-center space-x-2 transition-colors"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>Save Guardrails</span>
@@ -369,52 +369,52 @@ export function SettingsPage() {
           </form>
 
           {/* Column 3: Market Data Provider Status & API Config Info */}
-          <div className="p-6 rounded-lg bg-[#0f1624] border border-slate-800 space-y-4">
-            <div className="flex items-center space-x-2 border-b border-slate-800 pb-3">
-              <Database className="w-4 h-4 text-slate-400" />
-              <h2 className="text-sm font-semibold text-white tracking-tight">
+          <div className="p-6 rounded-xl bg-[#191B20] space-y-4">
+            <div className="flex items-center space-x-2 border-b border-white/[0.06] pb-3.5">
+              <Database className="w-4 h-4 text-[#94A3B8]" />
+              <h2 className="text-sm font-semibold text-zinc-100 tracking-tight">
                 Data Feed Architecture
               </h2>
             </div>
 
             <div className="space-y-3">
-              <div className="p-3 rounded bg-slate-900/60 border border-slate-800">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-slate-200">Active Engine:</span>
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700">
+              <div className="p-4 rounded-xl bg-[#14161B]">
+                <div className="flex items-center justify-between text-xs font-medium">
+                  <span className="text-zinc-200">Active Engine:</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-[#34D399]">
                     Yahoo Finance (Free)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-xs text-[#94A3B8] mt-1.5">
                   Connects to CME Globex intraday/daily feeds with automated rate-limit caching.
                 </p>
               </div>
 
-              <div className="p-3 rounded bg-slate-900/60 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-slate-200">Polygon.io Adapter:</span>
-                  <span className="px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
+              <div className="p-4 rounded-xl bg-[#14161B] space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium">
+                  <span className="text-zinc-200">Polygon.io Adapter:</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] text-[#94A3B8]">
                     Pluggable
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  To enable Polygon prints, add your key to <code className="text-cyan-300">.env.local</code>:
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  To enable Polygon prints, add your key to <code className="text-sky-300 font-mono">.env.local</code>:
                 </p>
-                <div className="p-2 rounded bg-black/60 border border-slate-800 text-[10px] text-slate-300 select-all font-mono">
+                <div className="p-2.5 rounded-lg bg-[#111215] text-[11px] text-zinc-300 select-all font-mono">
                   POLYGON_API_KEY=your_key_here<br />
                   MARKET_DATA_PROVIDER=polygon
                 </div>
               </div>
 
-              <div className="p-3 rounded bg-slate-900/60 border border-slate-800 space-y-1">
-                <span className="text-slate-300 font-semibold block text-xs">
-                  Staleness Indicators:
+              <div className="p-4 rounded-xl bg-[#14161B] space-y-1.5">
+                <span className="text-zinc-200 font-medium block text-xs">
+                  Staleness Indicators
                 </span>
-                <ul className="text-[11px] text-slate-400 space-y-1">
-                  <li><span className="text-emerald-400 font-semibold">LIVE:</span> Print under 120s old</li>
-                  <li><span className="text-amber-400 font-semibold">DELAYED:</span> 15-min exchange standard</li>
-                  <li><span className="text-cyan-400 font-semibold">DERIVED:</span> Calculated VWAP / ATR</li>
-                  <li><span className="text-slate-400 font-semibold">SAMPLE:</span> Offline fallback mode</li>
+                <ul className="text-xs text-[#94A3B8] space-y-1">
+                  <li><span className="text-[#34D399] font-medium">Live:</span> Print under 120s old</li>
+                  <li><span className="text-amber-300 font-medium">Delayed:</span> 15-min exchange standard</li>
+                  <li><span className="text-sky-300 font-medium">Derived:</span> Calculated VWAP / ATR</li>
+                  <li><span className="text-zinc-300 font-medium">Sample:</span> Offline fallback mode</li>
                 </ul>
               </div>
             </div>

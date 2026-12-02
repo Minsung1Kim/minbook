@@ -60,23 +60,23 @@ export function computeLevelVitality(level: KeyLevel, currentPrice: number): Ran
 
   // 4. Hit Status Tag
   let hitStatus: "TAP IMMINENT" | "HIGH HIT PROB" | "MODERATE HIT PROB" | "EXPANSION MAGNET" | "OUTER BOUNDARY";
-  let statusColor = "text-zinc-400 bg-zinc-800/80 border-zinc-700/80";
+  let statusColor = "text-[#94A3B8] bg-white/[0.06]";
 
   if (distance <= 8) {
     hitStatus = "TAP IMMINENT";
-    statusColor = "text-amber-400 bg-amber-500/10 border-amber-500/20";
+    statusColor = "text-amber-300 bg-amber-500/10";
   } else if (hitProbability >= 72) {
     hitStatus = "HIGH HIT PROB";
-    statusColor = "text-emerald-400 bg-emerald-500/10 border-emerald-500/20";
+    statusColor = "text-[#34D399] bg-emerald-500/10";
   } else if (hitProbability >= 48) {
     hitStatus = "MODERATE HIT PROB";
-    statusColor = "text-sky-400 bg-sky-500/10 border-sky-500/20";
+    statusColor = "text-sky-300 bg-sky-500/10";
   } else if (hitProbability >= 30) {
     hitStatus = "EXPANSION MAGNET";
-    statusColor = "text-zinc-300 bg-zinc-800/80 border-zinc-700/80";
+    statusColor = "text-zinc-300 bg-white/[0.06]";
   } else {
     hitStatus = "OUTER BOUNDARY";
-    statusColor = "text-zinc-500 bg-zinc-900 border-zinc-800";
+    statusColor = "text-[#94A3B8] bg-white/[0.04]";
   }
 
   // 5. Plain English Day Trader Directive
@@ -160,39 +160,39 @@ export function KeyLevelsTable({
   };
 
   return (
-    <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden font-sans">
+    <div className="rounded-xl bg-[#191B20] overflow-hidden font-sans">
       {/* Table Header & View Switcher */}
-      <div className="px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+      <div className="px-4 py-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center space-x-2">
-          <span className="font-semibold text-zinc-300 uppercase tracking-wider text-[11px] flex items-center space-x-1.5">
-            <Target className="w-3.5 h-3.5 text-zinc-400" />
+          <span className="font-medium text-[#94A3B8] text-[13px] flex items-center space-x-1.5">
+            <Target className="w-3.5 h-3.5 text-[#94A3B8]" />
             <span>Key Reference Levels</span>
           </span>
-          <span className="text-[11px] text-zinc-500 tabular-nums">
+          <span className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
             NQ: {currentPrice.toFixed(2)}
           </span>
         </div>
 
         {/* Sort Mode Segmented Switcher */}
-        <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded p-0.5 text-[11px]">
+        <div className="flex items-center bg-[#14161B] rounded-lg p-0.5 text-[11px]">
           <button
             onClick={() => setSortMode("VITALITY")}
-            className={`px-2 py-0.5 rounded transition-colors flex items-center space-x-1 ${
+            className={`px-2.5 py-1 rounded-md transition-colors flex items-center space-x-1 font-medium ${
               sortMode === "VITALITY"
-                ? "bg-zinc-800 text-zinc-100 font-semibold shadow-sm"
-                : "text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "text-[#94A3B8] hover:text-zinc-200"
             }`}
             title="Sort by most vital and most likely to get hit today"
           >
-            <Zap className="w-3 h-3 text-amber-400" />
+            <Zap className="w-3 h-3 text-amber-300" />
             <span>Most Vital (Hit Likelihood)</span>
           </button>
           <button
             onClick={() => setSortMode("LADDER")}
-            className={`px-2 py-0.5 rounded transition-colors flex items-center space-x-1 ${
+            className={`px-2.5 py-1 rounded-md transition-colors flex items-center space-x-1 font-medium ${
               sortMode === "LADDER"
-                ? "bg-zinc-800 text-zinc-100 font-semibold shadow-sm"
-                : "text-zinc-400 hover:text-zinc-200"
+                ? "bg-[#272A33] text-zinc-100"
+                : "text-[#94A3B8] hover:text-zinc-200"
             }`}
             title="Sort by price descending (High to Low ladder)"
           >
@@ -202,20 +202,20 @@ export function KeyLevelsTable({
         </div>
       </div>
 
-      {/* Monospace Tight Table */}
-      <div className="overflow-x-auto max-h-[420px] lg:max-h-[580px] xl:max-h-[640px] overflow-y-auto">
-        <table className="w-full text-left text-xs font-mono">
-          <thead className="bg-zinc-950/80 text-zinc-400 text-[11px] uppercase tracking-wider border-b border-zinc-800/80 sticky top-0 z-10">
+      {/* Levels Table */}
+      <div className="overflow-x-auto max-h-[420px] lg:max-h-[580px] xl:max-h-[640px] overflow-y-auto p-1.5">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-[#191B20] text-[#94A3B8] text-xs font-medium sticky top-0 z-10">
             <tr>
-              <th className="hidden sm:table-cell py-2 px-3 w-10 text-center">#</th>
-              <th className="py-2 px-2.5 sm:px-3">Level &amp; Meaning</th>
-              <th className="py-2 px-2 sm:px-2.5 text-right w-24 sm:w-28">Price</th>
-              <th className="py-2 px-2 sm:px-2.5 text-right w-20 sm:w-24">Dist</th>
-              <th className="hidden 2xl:table-cell py-2 px-2.5 w-36 text-center">Hit Likelihood</th>
+              <th className="hidden sm:table-cell py-2 px-3 w-10 text-center font-medium">#</th>
+              <th className="py-2 px-2.5 sm:px-3 font-medium">Level &amp; Meaning</th>
+              <th className="py-2 px-2 sm:px-2.5 text-right w-24 sm:w-28 font-medium">Price</th>
+              <th className="py-2 px-2 sm:px-2.5 text-right w-20 sm:w-24 font-medium">Dist</th>
+              <th className="hidden 2xl:table-cell py-2 px-2.5 w-36 text-center font-medium">Hit Likelihood</th>
               <th className="py-2 px-1.5 sm:px-2 text-center w-8"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800/60 tabular-nums">
+          <tbody className="tabular-nums">
             {rankedLevels.map((lvl, idx) => {
               const dist = lvl.price - currentPrice;
               const isAbove = dist >= 0;
@@ -227,46 +227,46 @@ export function KeyLevelsTable({
                 <tr
                   key={lvl.id}
                   onClick={() => onSelectLevel?.(lvl)}
-                  className={`hover:bg-zinc-800/50 transition-colors cursor-pointer group ${
+                  className={`hover:bg-[#202329] transition-colors cursor-pointer group ${
                     isFocused
-                      ? "bg-zinc-800 text-zinc-100 font-semibold"
+                      ? "bg-[#202329] text-zinc-100"
                       : isImminent
-                      ? "bg-amber-500/5"
+                      ? "bg-amber-500/[0.04]"
                       : ""
                   }`}
                   title="Click to highlight level on chart canvas"
                 >
                   {/* Rank */}
-                  <td className="hidden sm:table-cell py-2.5 px-3 text-center text-zinc-500 text-[11px] font-mono">
+                  <td className="hidden sm:table-cell py-2.5 px-3 text-center text-[#94A3B8] text-[11px] font-mono rounded-l-lg">
                     {sortMode === "VITALITY" ? `${idx + 1}` : "—"}
                   </td>
 
                   {/* Level Name & Plain English Directive */}
-                  <td className="py-2 px-2.5 sm:py-2.5 sm:px-3">
+                  <td className="py-2.5 px-2.5 sm:px-3">
                     <div className="space-y-0.5">
                       <div className="flex items-center space-x-1.5">
-                        <span className="font-bold text-zinc-100 text-xs">
+                        <span className="font-semibold text-zinc-100 text-xs">
                           {lvl.shortName}
                         </span>
-                        <span className="hidden sm:inline text-[11px] text-zinc-500 font-sans">
-                          • {lvl.role}
+                        <span className="hidden sm:inline text-[11px] text-[#94A3B8]">
+                          · {lvl.role}
                         </span>
                       </div>
-                      <p className="text-[11px] text-zinc-400 font-sans leading-tight line-clamp-1 group-hover:line-clamp-none transition-all">
+                      <p className="text-[11px] text-[#94A3B8] leading-tight line-clamp-1 group-hover:line-clamp-none transition-all">
                         {lvl.traderDirective}
                       </p>
                     </div>
                   </td>
 
                   {/* Price */}
-                  <td className="py-2 px-2 sm:py-2.5 sm:px-2.5 text-right text-zinc-100 font-semibold text-xs whitespace-nowrap">
+                  <td className="py-2.5 px-2 sm:px-2.5 text-right text-zinc-100 font-mono font-semibold text-xs whitespace-nowrap">
                     {lvl.price.toFixed(2)}
                   </td>
 
                   {/* Distance */}
                   <td
-                    className={`py-2 px-2 sm:py-2.5 sm:px-2.5 text-right font-medium text-xs whitespace-nowrap ${
-                      isAbove ? "text-emerald-400" : "text-rose-400"
+                    className={`py-2.5 px-2 sm:px-2.5 text-right font-mono font-medium text-xs whitespace-nowrap ${
+                      isAbove ? "text-[#34D399]" : "text-[#FB7185]"
                     }`}
                   >
                     {isAbove ? "+" : ""}
@@ -276,23 +276,23 @@ export function KeyLevelsTable({
                   {/* Hit Likelihood Badge */}
                   <td className="hidden 2xl:table-cell py-2.5 px-2.5 text-center whitespace-nowrap">
                     <span
-                      className={`inline-block px-2 py-0.5 rounded text-[11px] font-mono font-bold border ${lvl.statusColor}`}
+                      className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium ${lvl.statusColor}`}
                     >
                       {lvl.hitStatus === "TAP IMMINENT"
-                        ? "TAP IMMINENT"
+                        ? "Tap Imminent"
                         : `${lvl.hitProbability}% · ${lvl.hitStatus.split(" ")[0]}`}
                     </span>
                   </td>
 
                   {/* Copy Button */}
-                  <td className="py-2 px-1.5 sm:py-2.5 sm:px-2 text-center">
+                  <td className="py-2.5 px-1.5 sm:px-2 text-center rounded-r-lg">
                     <button
                       onClick={(e) => handleCopyLevel(e, lvl)}
-                      className="p-1.5 rounded text-zinc-400 hover:text-zinc-200 transition-colors opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                      className="p-1.5 rounded-lg text-[#94A3B8] hover:text-zinc-100 transition-colors opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
                       title="Copy exact price"
                     >
                       {isCopied ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <Check className="w-3.5 h-3.5 text-[#34D399]" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}

@@ -477,15 +477,15 @@ export function JournalPage() {
   );
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#111215] text-zinc-100 flex flex-col font-sans">
       <Header selectedInstrument={symbol} onSelectInstrument={(inst) => setSymbol(inst)} />
 
-      <main className="flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 space-y-3.5">
+      <main className="flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
         {/* 0. USER JOURNAL SWITCHER ([You] vs Other Platform Users) */}
         {members.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-zinc-500 mr-0.5" />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Users className="w-3.5 h-3.5 text-[#94A3B8] mr-0.5" />
               {members.map((m) => {
                 const isActive =
                   selectedMemberId === "me" ? m.isCurrentUser : selectedMemberId === m.userId;
@@ -497,20 +497,25 @@ export function JournalPage() {
                       setSelectedTrade(null);
                       setSelectedMemberId(m.isCurrentUser ? "me" : m.userId);
                     }}
-                    className={`px-2.5 py-1 rounded text-[11px] border transition-colors ${
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
                       isActive
-                        ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-semibold"
-                        : "bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700"
+                        ? "bg-zinc-100 text-[#111215] font-semibold"
+                        : "bg-[#191B20] text-[#94A3B8] hover:text-zinc-100 hover:bg-[#202329]"
                     }`}
                   >
-                    {m.displayName}
-                    {m.isCurrentUser ? " (You)" : ""} · {m.tradeCount}
+                    <span>
+                      {m.displayName}
+                      {m.isCurrentUser ? " (You)" : ""}
+                    </span>
+                    <span className="ml-1.5 font-mono tabular-nums opacity-75">
+                      · {m.tradeCount}
+                    </span>
                   </button>
                 );
               })}
             </div>
             {!isViewingOwnJournal && activeMember && (
-              <span className="text-[11px] font-sans text-zinc-400">
+              <span className="text-xs text-[#94A3B8]">
                 Viewing <span className="text-zinc-200 font-medium">{activeMember.displayName}&apos;s</span> log (read-only)
               </span>
             )}
@@ -518,72 +523,73 @@ export function JournalPage() {
         )}
 
         {/* 1. COMPACT SUMMARY BAR */}
-        <div className="px-4 py-3 rounded-lg bg-zinc-900/70 border border-zinc-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3 font-mono text-xs">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-5 w-full lg:w-auto">
+        <div className="px-5 py-4 rounded-xl bg-[#191B20] flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 sm:gap-6 w-full lg:w-auto">
             <div>
-              <span className="text-zinc-500 uppercase text-[10px] block">Net P&amp;L</span>
+              <span className="text-[#94A3B8] text-xs font-medium block mb-0.5">Net P&amp;L</span>
               <span
-                className={`text-sm font-bold tabular-nums ${
-                  totalNetPnl >= 0 ? "text-emerald-400" : "text-rose-400"
+                className={`text-base font-mono font-bold tabular-nums ${
+                  totalNetPnl >= 0 ? "text-[#4ADE80]" : "text-[#FB7185]"
                 }`}
               >
                 {totalNetPnl >= 0 ? "+" : "-"}${Math.abs(totalNetPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
 
-            <div className="sm:border-l sm:border-zinc-800/80 sm:pl-4">
-              <span className="text-zinc-500 uppercase text-[10px] block">Win Rate</span>
-              <span className="text-sm font-bold tabular-nums text-zinc-100">
+            <div>
+              <span className="text-[#94A3B8] text-xs font-medium block mb-0.5">Win Rate</span>
+              <span className="text-base font-mono font-bold tabular-nums text-zinc-100">
                 {winRate.toFixed(1)}%
               </span>
             </div>
 
-            <div className="sm:border-l sm:border-zinc-800/80 sm:pl-4">
-              <span className="text-zinc-500 uppercase text-[10px] block">
+            <div>
+              <span className="text-[#94A3B8] text-xs font-medium block mb-0.5">
                 Average R:R{avgRRLabelSource ? ` (${avgRRLabelSource})` : ""}
               </span>
               <span
-                className={`text-sm font-bold tabular-nums ${
+                className={`text-base font-mono font-bold tabular-nums ${
                   avgRR == null
-                    ? "text-zinc-400"
+                    ? "text-[#94A3B8]"
                     : avgRR >= 1.5
-                    ? "text-emerald-400"
+                    ? "text-[#34D399]"
                     : avgRR >= 1.0
                     ? "text-amber-300"
-                    : "text-rose-400"
+                    : "text-[#FB7185]"
                 }`}
               >
                 {avgRR != null ? `1 : ${avgRR.toFixed(2)}` : "—"}
               </span>
             </div>
 
-            <div className="md:border-l md:border-zinc-800/80 md:pl-4">
-              <span className="text-zinc-500 uppercase text-[10px] block">Green / Red</span>
-              <span className="text-sm font-bold tabular-nums text-zinc-100">
-                <span className="text-emerald-400">{wins}</span> /{" "}
-                <span className="text-rose-400">{losses}</span>
+            <div>
+              <span className="text-[#94A3B8] text-xs font-medium block mb-0.5">Green / Red</span>
+              <span className="text-base font-mono font-bold tabular-nums text-zinc-100">
+                <span className="text-[#34D399]">{wins}</span>{" "}
+                <span className="text-zinc-600">/</span>{" "}
+                <span className="text-[#FB7185]">{losses}</span>
               </span>
             </div>
 
-            <div className="sm:border-l sm:border-zinc-800/80 sm:pl-4">
-              <span className="text-zinc-500 uppercase text-[10px] block">Avg Win / Loss</span>
-              <span className="text-sm font-bold tabular-nums">
-                <span className="text-emerald-400">+${avgWin.toFixed(0)}</span>
+            <div>
+              <span className="text-[#94A3B8] text-xs font-medium block mb-0.5">Avg Win / Loss</span>
+              <span className="text-base font-mono font-bold tabular-nums">
+                <span className="text-[#34D399]">+${avgWin.toFixed(0)}</span>
                 <span className="text-zinc-600"> / </span>
-                <span className="text-rose-400">-${avgLoss.toFixed(0)}</span>
+                <span className="text-[#FB7185]">-${avgLoss.toFixed(0)}</span>
               </span>
             </div>
 
-            <div className="sm:border-l sm:border-zinc-800/80 sm:pl-4">
-              <span className="text-zinc-500 uppercase text-[10px] block">Screenshots</span>
-              <span className="text-sm font-bold tabular-nums text-zinc-100">
+            <div>
+              <span className="text-[#94A3B8] text-xs font-medium block mb-0.5">Screenshots</span>
+              <span className="text-base font-mono font-bold tabular-nums text-zinc-100">
                 {trades.length}
               </span>
             </div>
           </div>
 
-          <span className="text-[11px] font-sans text-zinc-400">
-            Screenshot-only P&amp;L tracker (reads green/red P&amp;L overlay)
+          <span className="text-xs text-[#94A3B8]">
+            Screenshot-only P&amp;L tracker
           </span>
         </div>
 
@@ -592,7 +598,7 @@ export function JournalPage() {
         <div
           onDrop={handleDrop}
           onDragOver={(e) => e.preventDefault()}
-          className="rounded-lg bg-zinc-900/60 border border-dashed border-zinc-700/80 hover:border-zinc-500 p-4 transition-colors"
+          className="rounded-xl bg-[#181A1F] border border-dashed border-white/10 hover:border-white/20 px-4 py-2.5 transition-colors"
         >
           <input
             ref={fileInputRef}
@@ -609,26 +615,28 @@ export function JournalPage() {
           {!screenshotData ? (
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="py-5 flex flex-col items-center justify-center text-center cursor-pointer space-y-2"
+              className="py-2 flex flex-col sm:flex-row items-center justify-center text-center sm:text-left cursor-pointer gap-2.5 sm:gap-3"
             >
-              <div className="p-2.5 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300">
-                <Upload className="w-4 h-4" />
+              <div className="p-2 rounded-full bg-[#202329] text-zinc-300 shrink-0">
+                <Upload className="w-3.5 h-3.5" />
               </div>
-              <div className="text-xs font-medium text-zinc-200">
-                Drop your trade screenshot, click to browse, or press{" "}
-                <kbd className="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 font-mono text-[11px] text-zinc-300">
-                  Cmd+V
-                </kbd>
+              <div className="space-y-0.5">
+                <div className="text-xs font-medium text-zinc-200">
+                  Drop your trade screenshot, click to browse, or press{" "}
+                  <kbd className="px-1.5 py-0.5 rounded bg-[#202329] font-mono text-[11px] text-zinc-200">
+                    Cmd+V
+                  </kbd>
+                </div>
+                <p className="text-[11px] text-[#94A3B8]">
+                  Automatically reads the green/red chart R:R box, Entry, SL, TP &amp; P&amp;L.
+                </p>
               </div>
-              <p className="text-[11px] text-zinc-500 max-w-md">
-                Automatically detects the green or red P&amp;L overlay on your chart/platform screenshot and reads the dollar P&amp;L.
-              </p>
             </div>
           ) : (
-            <form onSubmit={handleSaveScreenshot} className="space-y-3.5">
+            <form onSubmit={handleSaveScreenshot} className="space-y-4 py-1.5">
               <div className="flex flex-col md:flex-row gap-4 items-start">
                 {/* Screenshot Thumbnail */}
-                <div className="relative w-full md:w-64 shrink-0 rounded-lg overflow-hidden border border-zinc-800 bg-black">
+                <div className="relative w-full md:w-64 shrink-0 rounded-xl overflow-hidden bg-[#111215]">
                   <img
                     src={screenshotData}
                     alt="Trade screenshot preview"
@@ -642,7 +650,7 @@ export function JournalPage() {
                       setPnlInput("");
                       setErrorMsg(null);
                     }}
-                    className="absolute top-1.5 right-1.5 p-1 rounded bg-zinc-950/90 border border-zinc-700 text-zinc-300 hover:text-white"
+                    className="absolute top-2 right-2 p-1 rounded-full bg-[#191B20]/90 text-zinc-300 hover:text-white transition-colors"
                     title="Remove screenshot"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -653,42 +661,42 @@ export function JournalPage() {
                 <div className="flex-1 w-full space-y-3">
                   {/* Detection Status Banner */}
                   {scanningOcr ? (
-                    <div className="px-3 py-2 rounded bg-zinc-950 border border-zinc-800 flex items-center space-x-2 text-xs font-mono text-zinc-300">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                    <div className="px-3.5 py-2.5 rounded-xl bg-[#111215] flex items-center space-x-2 text-xs text-zinc-300">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#34D399]" />
                       <span>Reading chart price axis, green/red box &amp; P&amp;L...</span>
                     </div>
                   ) : ocrResult ? (
-                    <div className="px-3 py-2 rounded bg-zinc-950 border border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                    <div className="px-3.5 py-2.5 rounded-xl bg-[#111215] flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
                         {ocrResult.pnlDollars !== null || ocrResult.aiMetrics?.entryPrice ? (
                           <CheckCircle2
                             className={`w-3.5 h-3.5 ${
                               ocrResult.aiMetrics?.direction === "SHORT" || ocrResult.overlayColor === "RED"
-                                ? "text-rose-400"
-                                : "text-emerald-400"
+                                ? "text-[#FB7185]"
+                                : "text-[#34D399]"
                             }`}
                           />
                         ) : (
-                          <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+                          <AlertCircle className="w-3.5 h-3.5 text-amber-300" />
                         )}
                         <span
-                          className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                             ocrResult.overlayColor === "GREEN"
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                              ? "bg-emerald-500/10 text-[#34D399]"
                               : ocrResult.overlayColor === "RED"
-                              ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                              : "bg-zinc-800 text-zinc-300 border-zinc-700"
+                              ? "bg-rose-500/10 text-[#FB7185]"
+                              : "bg-white/[0.06] text-zinc-300"
                           }`}
                         >
                           {ocrResult.aiMetrics?.biasLabel && ocrResult.aiMetrics.biasLabel !== "UNKNOWN"
                             ? ocrResult.aiMetrics.biasLabel
                             : ocrResult.overlayColor === "GREEN"
-                            ? "GREEN OVERLAY"
+                            ? "Green Overlay"
                             : ocrResult.overlayColor === "RED"
-                            ? "RED OVERLAY"
-                            : "CHART READY"}
+                            ? "Red Overlay"
+                            : "Chart Ready"}
                         </span>
-                        <span className="text-zinc-300">
+                        <span className="text-zinc-300 font-mono tabular-nums">
                           {ocrResult.pnlDollars !== null
                             ? `P&L: ${ocrResult.rawText || `$${ocrResult.pnlDollars}`}`
                             : ocrResult.aiMetrics?.entryTimeET || ocrResult.aiMetrics?.entryPrice
@@ -699,11 +707,11 @@ export function JournalPage() {
 
                       {ocrResult.overlayCropDataUrl && (
                         <div className="flex items-center space-x-1.5">
-                          <span className="text-[10px] text-zinc-500">Detected crop:</span>
+                          <span className="text-[11px] text-[#94A3B8]">Detected crop:</span>
                           <img
                             src={ocrResult.overlayCropDataUrl}
                             alt="Detected P&L overlay crop"
-                            className="h-6 max-w-[120px] object-contain rounded border border-zinc-700"
+                            className="h-6 max-w-[120px] object-contain rounded-lg"
                           />
                         </div>
                       )}
@@ -711,16 +719,16 @@ export function JournalPage() {
                   ) : null}
 
                   {errorMsg && (
-                    <div className="px-3 py-2 rounded bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+                    <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 text-xs text-rose-200">
                       {errorMsg}
                     </div>
                   )}
 
                   {/* Simple 3-Field Confirmation Row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div>
-                      <label className="text-zinc-400 text-[11px] block mb-1">
-                        P&amp;L ($) <span className="text-zinc-500">(optional for setup charts)</span>
+                      <label className="text-[#94A3B8] text-xs font-medium block mb-1">
+                        P&amp;L ($) <span className="opacity-75 font-normal">(optional for setup charts)</span>
                       </label>
                       <input
                         type="number"
@@ -728,29 +736,29 @@ export function JournalPage() {
                         value={pnlInput}
                         onChange={(e) => setPnlInput(e.target.value)}
                         placeholder="0.00 if setup chart"
-                        className={`w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 tabular-nums font-bold ${
+                        className={`w-full bg-[#111215] rounded-lg px-3 py-2 font-mono tabular-nums font-semibold focus:outline-none focus:ring-1 focus:ring-white/20 ${
                           parseFloat(pnlInput) < 0
-                            ? "text-rose-400"
+                            ? "text-[#FB7185]"
                             : parseFloat(pnlInput) > 0
-                            ? "text-emerald-400"
+                            ? "text-[#34D399]"
                             : "text-zinc-100"
                         }`}
                       />
                     </div>
 
                     <div>
-                      <label className="text-zinc-400 text-[11px] block mb-1">Date</label>
+                      <label className="text-[#94A3B8] text-xs font-medium block mb-1">Date</label>
                       <input
                         type="date"
                         value={tradeDate}
                         onChange={(e) => setTradeDate(e.target.value)}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-zinc-100"
+                        className="w-full bg-[#111215] rounded-lg px-3 py-2 text-zinc-100 font-mono tabular-nums focus:outline-none focus:ring-1 focus:ring-white/20"
                         required
                       />
                     </div>
 
                     <div>
-                      <label className="text-zinc-400 text-[11px] block mb-1">
+                      <label className="text-[#94A3B8] text-xs font-medium block mb-1">
                         Quick Note (Optional)
                       </label>
                       <input
@@ -758,7 +766,7 @@ export function JournalPage() {
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="e.g. Bounced off VWAP"
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-zinc-200 font-sans"
+                        className="w-full bg-[#111215] rounded-lg px-3 py-2 text-zinc-200 focus:outline-none focus:ring-1 focus:ring-white/20"
                       />
                     </div>
                   </div>
@@ -767,7 +775,7 @@ export function JournalPage() {
                     <button
                       type="submit"
                       disabled={submitting || scanningOcr}
-                      className="px-4 py-1.5 rounded bg-zinc-100 hover:bg-white text-zinc-900 font-semibold text-xs transition-colors disabled:opacity-50"
+                      className="px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-[#111215] font-semibold text-xs transition-colors disabled:opacity-50"
                     >
                       {submitting ? "Saving..." : "Save Screenshot"}
                     </button>
@@ -780,63 +788,63 @@ export function JournalPage() {
         )}
 
         {/* 3. SCREENSHOT P&L LEDGER TABLE */}
-        <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden font-mono">
-          <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-zinc-400 uppercase tracking-wider text-[11px]">
+        <div className="rounded-xl bg-[#191B20] overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-[#94A3B8] text-[13px]">
               {isViewingOwnJournal
                 ? `Your P&L Ledger (${trades.length})`
                 : `${activeMember?.displayName || "User"}'s P&L Ledger (${trades.length})`}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               {unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={handleAnalyzeAllUnread}
                   disabled={batchAnalyzing}
-                  className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 text-[11px] flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-3 py-1 rounded-full bg-[#202329] hover:bg-[#272A33] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
                 >
                   {batchAnalyzing ? (
-                    <Loader2 className="w-3 h-3 animate-spin text-emerald-400" />
+                    <Loader2 className="w-3 h-3 animate-spin text-[#34D399]" />
                   ) : (
-                    <Sparkles className="w-3 h-3 text-emerald-400" />
+                    <Sparkles className="w-3 h-3 text-[#34D399]" />
                   )}
                   <span>
                     {batchAnalyzing ? "Reading charts..." : `Read All Charts (${unreadCount})`}
                   </span>
                 </button>
               )}
-              <span className="text-zinc-500 text-[11px] font-sans">
+              <span className="text-[#94A3B8] text-xs">
                 Click any row to inspect &amp; auto-read setup metrics
               </span>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto p-1.5">
             <table className="w-full text-left text-xs">
-              <thead className="bg-zinc-950/80 text-zinc-500 text-[10px] uppercase tracking-wider border-b border-zinc-800/80">
+              <thead className="text-[#94A3B8] text-xs font-medium border-b border-white/[0.06]">
                 <tr>
-                  <th className="py-2.5 px-4">Date</th>
-                  <th className="py-2.5 px-3">Direction</th>
-                  <th className="py-2.5 px-3">Entry</th>
-                  <th className="py-2.5 px-3">SL / TP · R:R</th>
-                  <th className="py-2.5 px-3 text-right">P&amp;L ($)</th>
-                  <th className="py-2.5 px-3">MinBook Call</th>
+                  <th className="py-2.5 px-4 font-medium">Date</th>
+                  <th className="py-2.5 px-3 font-medium">Direction</th>
+                  <th className="py-2.5 px-3 font-medium">Entry</th>
+                  <th className="py-2.5 px-3 font-medium">SL / TP · R:R</th>
+                  <th className="py-2.5 px-3 text-right font-medium">P&amp;L ($)</th>
+                  <th className="py-2.5 px-3 font-medium">MinBook Call</th>
                   <th className="py-2.5 px-3 text-center w-12"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60 tabular-nums">
+              <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-zinc-500 font-mono text-xs">
+                    <td colSpan={7} className="py-10 text-center text-[#94A3B8] text-xs">
                       Loading journal entries...
                     </td>
                   </tr>
                 ) : trades.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-zinc-500 font-sans text-xs">
+                    <td colSpan={7} className="py-10 text-center text-[#94A3B8] text-xs">
                       {isViewingOwnJournal ? (
                         <>
-                          No screenshots saved yet. Drop or paste (<kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px]">Cmd+V</kbd>) your first screenshot above.
+                          No screenshots saved yet. Drop or paste (<kbd className="px-1.5 py-0.5 rounded bg-[#202329] font-mono text-[11px] text-zinc-200">Cmd+V</kbd>) your first screenshot above.
                         </>
                       ) : (
                         <>No journal entries logged by {activeMember?.displayName || "this user"} yet.</>
@@ -857,10 +865,16 @@ export function JournalPage() {
                       ai?.direction === "BEARISH" ||
                       t.direction === "SHORT";
                     const dirText = isBull
-                      ? "BULLISH"
+                      ? "Bullish"
                       : isBear
-                      ? "BEARISH"
-                      : t.overlayColor || (isWin ? "GREEN" : "RED");
+                      ? "Bearish"
+                      : t.overlayColor === "GREEN"
+                      ? "Green"
+                      : t.overlayColor === "RED"
+                      ? "Red"
+                      : isWin
+                      ? "Green"
+                      : "Red";
 
                     const slPts = t.stopPts ?? ai?.stopPts ?? null;
                     const tpPts = t.tpPts ?? ai?.tpPts ?? null;
@@ -871,33 +885,33 @@ export function JournalPage() {
                       <tr
                         key={t.id}
                         onClick={() => handleSelectTrade(t)}
-                        className="hover:bg-zinc-800/50 transition-colors cursor-pointer group"
+                        className="hover:bg-[#202329] transition-colors cursor-pointer group"
                       >
-                        <td className="py-3 px-4 text-zinc-200 font-medium">
+                        <td className="py-3.5 px-4 text-zinc-200 font-mono tabular-nums font-medium rounded-l-lg">
                           {t.tradeDate}
                         </td>
 
-                        <td className="py-3 px-3">
+                        <td className="py-3.5 px-3">
                           <span
-                            className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                               isBull
-                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                ? "bg-emerald-500/10 text-[#34D399]"
                                 : isBear
-                                ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                                : dirText === "GREEN"
-                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                                : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                ? "bg-rose-500/10 text-[#FB7185]"
+                                : dirText === "Green"
+                                ? "bg-emerald-500/10 text-[#34D399]"
+                                : "bg-rose-500/10 text-[#FB7185]"
                             }`}
                           >
                             {dirText}
                           </span>
                         </td>
 
-                        <td className="py-3 px-3 text-zinc-300">
+                        <td className="py-3.5 px-3 text-zinc-200 font-mono tabular-nums">
                           {entryTimeText}
                         </td>
 
-                        <td className="py-3 px-3 text-zinc-400">
+                        <td className="py-3.5 px-3 text-[#94A3B8] font-mono tabular-nums">
                           {slPts != null || tpPts != null || boxRR != null ? (
                             <span>
                               {slPts != null || tpPts != null
@@ -907,10 +921,10 @@ export function JournalPage() {
                                 <span
                                   className={`ml-1.5 font-semibold ${
                                     boxRR >= 1.5
-                                      ? "text-emerald-400"
+                                      ? "text-[#34D399]"
                                       : boxRR >= 1.0
                                       ? "text-amber-300"
-                                      : "text-rose-400"
+                                      : "text-[#FB7185]"
                                   }`}
                                 >
                                   · 1:{boxRR.toFixed(2)}
@@ -918,46 +932,46 @@ export function JournalPage() {
                               )}
                             </span>
                           ) : (
-                            "Click to read"
+                            <span className="font-sans">Click to read</span>
                           )}
                         </td>
 
                         <td
-                          className={`py-3 px-3 text-right font-bold ${
-                            isWin ? "text-emerald-400" : "text-rose-400"
+                          className={`py-3.5 px-3 text-right font-mono tabular-nums font-semibold ${
+                            isWin ? "text-[#4ADE80]" : "text-[#FB7185]"
                           }`}
                         >
                           {isWin ? "+" : "-"}${Math.abs(t.actualPnlDollars).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
 
-                        <td className="py-3 px-3">
+                        <td className="py-3.5 px-3">
                           {audit?.prediction ? (
-                            <span className="text-[11px] text-zinc-300">
+                            <span className="text-xs text-zinc-300">
                               {audit.prediction.biasVerdict}
                               {audit.grade && (
                                 <span
-                                  className={`ml-2 px-1.5 py-0.2 rounded text-[10px] font-bold border ${
+                                  className={`ml-2 px-2 py-0.5 rounded-full text-[11px] font-medium ${
                                     audit.grade.biasCorrect
-                                      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                                      : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                      ? "bg-emerald-500/10 text-[#34D399]"
+                                      : "bg-rose-500/10 text-[#FB7185]"
                                   }`}
                                 >
-                                  {audit.grade.biasCorrect ? "HIT" : "MISS"}
+                                  {audit.grade.biasCorrect ? "Hit" : "Miss"}
                                 </span>
                               )}
                             </span>
                           ) : (
-                            <span className="text-zinc-600 text-[11px]">No call recorded</span>
+                            <span className="text-[#94A3B8]/60 text-xs">No call recorded</span>
                           )}
                         </td>
 
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-3.5 px-3 text-center rounded-r-lg">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               handleSelectTrade(t);
                             }}
-                            className="p-1 rounded text-zinc-500 hover:text-zinc-200 opacity-60 group-hover:opacity-100 transition-opacity"
+                            className="p-1.5 rounded-lg text-[#94A3B8] hover:text-zinc-100 opacity-60 group-hover:opacity-100 transition-opacity"
                             title="View screenshot & AI metrics"
                           >
                             <Eye className="w-4 h-4" />
@@ -976,7 +990,7 @@ export function JournalPage() {
         <Sheet open={!!selectedTrade} onOpenChange={(open) => !open && setSelectedTrade(null)}>
           <SheetContent
             side="right"
-            className="w-full sm:max-w-xl bg-zinc-950 border-l border-zinc-800 p-0 overflow-y-auto"
+            className="w-full sm:max-w-xl bg-[#14161B] border-l border-white/[0.06] p-0 overflow-y-auto"
           >
             {selectedTrade && (() => {
               const ai = selectedTrade.aiMetrics;
@@ -999,10 +1013,10 @@ export function JournalPage() {
                 ai?.direction === "BEARISH" ||
                 selectedTrade.direction === "SHORT";
               const dirDisplay = isBull
-                ? "BULLISH (LONG)"
+                ? "Bullish (Long)"
                 : isBear
-                ? "BEARISH (SHORT)"
-                : "NOT DETECTED";
+                ? "Bearish (Short)"
+                : "Not detected";
 
               const fmtPx = (v: number | null | undefined) =>
                 v != null
@@ -1011,36 +1025,36 @@ export function JournalPage() {
               const selectedRR = getTradeBoxRR(selectedTrade);
 
               return (
-                <div className="p-5 space-y-4 font-mono text-xs">
-                  <SheetHeader className="p-0 border-b border-zinc-800/80 pb-3">
+                <div className="p-5 sm:p-6 space-y-5 text-xs">
+                  <SheetHeader className="p-0 border-b border-white/[0.06] pb-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <SheetTitle className="text-sm font-bold text-zinc-100 flex flex-wrap items-center gap-2">
-                          <span>{selectedTrade.tradeDate}</span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-900 border border-zinc-800 text-zinc-300">
+                        <SheetTitle className="text-sm font-semibold text-zinc-100 flex flex-wrap items-center gap-2">
+                          <span className="font-mono tabular-nums">{selectedTrade.tradeDate}</span>
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#191B20] text-zinc-300">
                             {selectedTrade.authorName || (selectedTrade.isOwner ? "You" : "Member")}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                               selectedTrade.actualPnlDollars >= 0
-                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                                : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                ? "bg-emerald-500/10 text-[#34D399]"
+                                : "bg-rose-500/10 text-[#FB7185]"
                             }`}
                           >
-                            {selectedTrade.overlayColor || (selectedTrade.actualPnlDollars >= 0 ? "GREEN" : "RED")}
+                            {selectedTrade.overlayColor || (selectedTrade.actualPnlDollars >= 0 ? "Green" : "Red")}
                           </span>
                         </SheetTitle>
-                        <SheetDescription className="text-zinc-500 text-[11px] mt-0.5">
+                        <SheetDescription className="text-[#94A3B8] text-xs mt-1">
                           {selectedTrade.rawOcrText
                             ? `Overlay note: ${selectedTrade.rawOcrText}`
                             : "Saved trade chart"}
                         </SheetDescription>
                       </div>
 
-                      <div className="text-right tabular-nums pr-6">
+                      <div className="text-right font-mono tabular-nums pr-6">
                         <div
                           className={`text-base font-bold ${
-                            selectedTrade.actualPnlDollars >= 0 ? "text-emerald-400" : "text-rose-400"
+                            selectedTrade.actualPnlDollars >= 0 ? "text-[#4ADE80]" : "text-[#FB7185]"
                           }`}
                         >
                           {selectedTrade.actualPnlDollars >= 0 ? "+" : "-"}$
@@ -1054,19 +1068,19 @@ export function JournalPage() {
                   </SheetHeader>
 
                   {/* SIMPLE AI CHART METRICS CARD: Entry, Direction, SL, TP */}
-                  <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 p-3 space-y-2.5">
+                  <div className="rounded-xl bg-[#191B20] p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
-                        <Sparkles className="w-3 h-3 text-emerald-400" />
+                      <span className="flex items-center gap-2 text-[13px] text-[#94A3B8] font-medium">
+                        <Sparkles className="w-3.5 h-3.5 text-[#34D399]" />
                         <span>AI Chart Read</span>
                         {selectedRR != null && (
                           <span
-                            className={`ml-1 px-1.5 py-0.2 rounded text-[10px] font-bold border ${
+                            className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-medium ${
                               selectedRR >= 1.5
-                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                ? "bg-emerald-500/10 text-[#34D399]"
                                 : selectedRR >= 1.0
-                                ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
-                                : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                ? "bg-amber-500/10 text-amber-300"
+                                : "bg-rose-500/10 text-[#FB7185]"
                             }`}
                           >
                             R:R 1 : {selectedRR.toFixed(2)}
@@ -1077,7 +1091,7 @@ export function JournalPage() {
                         type="button"
                         onClick={() => runAnalyzeTrade(selectedTrade, true)}
                         disabled={analyzingTradeId === selectedTrade.id}
-                        className="flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 disabled:opacity-50"
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#202329] hover:bg-[#272A33] text-[11px] font-medium text-zinc-200 disabled:opacity-50 transition-colors"
                       >
                         <RefreshCw
                           className={`w-3 h-3 ${analyzingTradeId === selectedTrade.id ? "animate-spin" : ""}`}
@@ -1087,43 +1101,43 @@ export function JournalPage() {
                     </div>
 
                     {analyzingTradeId === selectedTrade.id ? (
-                      <div className="py-3 flex items-center gap-2 text-zinc-400 text-xs">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                      <div className="py-3 flex items-center gap-2 text-[#94A3B8] text-xs">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#34D399]" />
                         <span>Reading price axis, entry time &amp; green/red SL/TP box...</span>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-2 gap-2 tabular-nums">
-                        <div className="rounded bg-zinc-950/80 border border-zinc-800/80 p-2">
-                          <span className="text-[10px] text-zinc-500 uppercase block">Entry</span>
-                          <span className="text-xs font-bold text-zinc-100">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="rounded-xl bg-[#14161B] p-3">
+                          <span className="text-xs font-medium text-[#94A3B8] block mb-0.5">Entry</span>
+                          <span className="text-xs font-mono tabular-nums font-semibold text-zinc-100">
                             {entryTimeDisplay}
                             {fmtPx(entryPx) ? ` · ${fmtPx(entryPx)}` : ""}
                           </span>
                         </div>
 
-                        <div className="rounded bg-zinc-950/80 border border-zinc-800/80 p-2">
-                          <span className="text-[10px] text-zinc-500 uppercase block">Direction</span>
+                        <div className="rounded-xl bg-[#14161B] p-3">
+                          <span className="text-xs font-medium text-[#94A3B8] block mb-0.5">Direction</span>
                           <span
-                            className={`text-xs font-bold ${
-                              isBull ? "text-emerald-400" : isBear ? "text-rose-400" : "text-zinc-300"
+                            className={`text-xs font-semibold ${
+                              isBull ? "text-[#34D399]" : isBear ? "text-[#FB7185]" : "text-zinc-300"
                             }`}
                           >
                             {dirDisplay}
                           </span>
                         </div>
 
-                        <div className="rounded bg-zinc-950/80 border border-zinc-800/80 p-2">
-                          <span className="text-[10px] text-zinc-500 uppercase block">SL</span>
-                          <span className="text-xs font-bold text-rose-400">
+                        <div className="rounded-xl bg-[#14161B] p-3">
+                          <span className="text-xs font-medium text-[#94A3B8] block mb-0.5">SL</span>
+                          <span className="text-xs font-mono tabular-nums font-semibold text-[#FB7185]">
                             {slPts != null || fmtPx(slPx)
                               ? `${slPts != null ? `${slPts} pts` : "—"}${fmtPx(slPx) ? ` · ${fmtPx(slPx)}` : ""}`
                               : "—"}
                           </span>
                         </div>
 
-                        <div className="rounded bg-zinc-950/80 border border-zinc-800/80 p-2">
-                          <span className="text-[10px] text-zinc-500 uppercase block">TP</span>
-                          <span className="text-xs font-bold text-emerald-400">
+                        <div className="rounded-xl bg-[#14161B] p-3">
+                          <span className="text-xs font-medium text-[#94A3B8] block mb-0.5">TP</span>
+                          <span className="text-xs font-mono tabular-nums font-semibold text-[#34D399]">
                             {tpPts != null || fmtPx(tpPx)
                               ? `${tpPts != null ? `${tpPts} pts` : "—"}${fmtPx(tpPx) ? ` · ${fmtPx(tpPx)}` : ""}`
                               : "—"}
@@ -1133,7 +1147,7 @@ export function JournalPage() {
                     )}
 
                     {analyzeNotice && (
-                      <div className="text-[11px] text-amber-300 font-sans">
+                      <div className="text-xs text-amber-300">
                         {analyzeNotice}{" "}
                         <Link href="/chat" className="underline text-amber-200">
                           Open Chat
@@ -1142,42 +1156,42 @@ export function JournalPage() {
                     )}
 
                     {ai?.summary && (
-                      <div className="text-[11px] text-zinc-400 font-sans leading-snug">
+                      <div className="text-xs text-[#94A3B8] leading-relaxed">
                         {ai.summary}
                       </div>
                     )}
                   </div>
 
                   {(selectedTrade.screenshotSignedUrl || selectedTrade.screenshotDataUrl) ? (
-                    <div className="space-y-1.5">
-                      <span className="font-semibold text-zinc-400 uppercase text-[10px] tracking-wider block">
+                    <div className="space-y-2">
+                      <span className="font-medium text-[#94A3B8] text-[13px] block">
                         Trade Screenshot
                       </span>
-                      <div className="rounded-lg border border-zinc-800/80 overflow-hidden bg-black p-1">
+                      <div className="rounded-xl overflow-hidden bg-[#111215] p-1.5">
                         <img
                           src={selectedTrade.screenshotSignedUrl || selectedTrade.screenshotDataUrl}
                           alt="Saved trade screenshot"
-                          className="w-full max-h-[460px] object-contain rounded"
+                          className="w-full max-h-[460px] object-contain rounded-lg"
                         />
                       </div>
                     </div>
                   ) : (
-                    <div className="p-4 rounded bg-zinc-900/50 border border-zinc-800 text-zinc-500 flex items-center space-x-2">
+                    <div className="p-4 rounded-xl bg-[#191B20] text-[#94A3B8] flex items-center space-x-2">
                       <ImageIcon className="w-4 h-4" />
                       <span>No screenshot preview available for this entry.</span>
                     </div>
                   )}
 
                   {selectedTrade.isOwner !== false && (
-                    <div className="p-2.5 rounded bg-zinc-900/50 border border-zinc-800/80 flex items-center justify-between gap-2">
-                      <span className="text-[10px] uppercase text-zinc-500">Fix P&amp;L ($)</span>
-                      <div className="flex items-center gap-1.5">
+                    <div className="p-3.5 rounded-xl bg-[#191B20] flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#94A3B8]">Fix P&amp;L ($)</span>
+                      <div className="flex items-center gap-2">
                         {ai?.pnlDollars != null && ai.pnlDollars !== selectedTrade.actualPnlDollars && (
                           <button
                             type="button"
                             onClick={() => handleSaveEditedPnl(ai.pnlDollars!)}
                             disabled={savingPnlEdit}
-                            className="px-2 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]"
+                            className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-[#34D399] font-mono text-[11px] font-medium"
                           >
                             Apply AI (${ai.pnlDollars})
                           </button>
@@ -1187,13 +1201,13 @@ export function JournalPage() {
                           step="0.01"
                           value={editingPnl}
                           onChange={(e) => setEditingPnl(e.target.value)}
-                          className="w-24 bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-100 tabular-nums"
+                          className="w-24 bg-[#111215] rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 font-mono tabular-nums focus:outline-none focus:ring-1 focus:ring-white/20"
                         />
                         <button
                           type="button"
                           onClick={() => handleSaveEditedPnl()}
                           disabled={savingPnlEdit}
-                          className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-sans"
+                          className="px-3 py-1.5 rounded-lg bg-[#202329] hover:bg-[#272A33] text-zinc-200 text-xs font-medium transition-colors"
                         >
                           {savingPnlEdit ? "..." : "Save"}
                         </button>
@@ -1202,35 +1216,35 @@ export function JournalPage() {
                   )}
 
                   {selectedTrade.notes && (
-                    <div className="p-3 rounded bg-zinc-900/60 border border-zinc-800 text-zinc-300 font-sans text-xs">
+                    <div className="p-4 rounded-xl bg-[#191B20] text-zinc-300 text-xs leading-relaxed">
                       {selectedTrade.notes}
                     </div>
                   )}
 
                   {auditMap[selectedTrade.tradeDate]?.prediction && (
-                    <div className="p-3 rounded bg-zinc-900/60 border border-zinc-800 space-y-1 text-xs font-sans">
-                      <span className="font-mono text-[10px] uppercase text-zinc-500 block">
-                        MinBook Frozen Call ({selectedTrade.tradeDate})
+                    <div className="p-4 rounded-xl bg-[#191B20] space-y-1.5 text-xs">
+                      <span className="text-xs font-medium text-[#94A3B8] block">
+                        MinBook Frozen Call (<span className="font-mono">{selectedTrade.tradeDate}</span>)
                       </span>
-                      <div className="text-zinc-200 font-medium">
+                      <div className="text-zinc-100 font-medium">
                         {auditMap[selectedTrade.tradeDate].prediction.biasVerdict}
                       </div>
                       {auditMap[selectedTrade.tradeDate].grade && (
-                        <div className="text-[11px] text-zinc-400 font-mono">
-                          09:30–10:00 Open: {auditMap[selectedTrade.tradeDate].grade!.openPrice930.toFixed(1)} • Range:{" "}
+                        <div className="text-[11px] text-[#94A3B8] font-mono tabular-nums">
+                          09:30–10:00 Open: {auditMap[selectedTrade.tradeDate].grade!.openPrice930.toFixed(1)} · Range:{" "}
                           {auditMap[selectedTrade.tradeDate].grade!.windowLow.toFixed(1)}–
-                          {auditMap[selectedTrade.tradeDate].grade!.windowHigh.toFixed(1)} • Result:{" "}
-                          {auditMap[selectedTrade.tradeDate].grade!.biasCorrect ? "CORRECT" : "MISSED"}
+                          {auditMap[selectedTrade.tradeDate].grade!.windowHigh.toFixed(1)} · Result:{" "}
+                          {auditMap[selectedTrade.tradeDate].grade!.biasCorrect ? "Correct" : "Missed"}
                         </div>
                       )}
                     </div>
                   )}
 
                   {selectedTrade.isOwner !== false && (
-                    <div className="pt-2 border-t border-zinc-800/80 flex justify-end font-sans">
+                    <div className="pt-2 border-t border-white/[0.06] flex justify-end">
                       <button
                         onClick={() => handleDeleteTrade(selectedTrade.id)}
-                        className="px-3 py-1.5 rounded bg-zinc-900 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-800 hover:border-rose-900/60 text-xs transition-colors flex items-center space-x-1.5"
+                        className="px-3.5 py-2 rounded-lg bg-[#191B20] hover:bg-rose-500/15 text-[#94A3B8] hover:text-[#FB7185] text-xs font-medium transition-colors flex items-center space-x-1.5"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Delete Screenshot</span>

@@ -78,23 +78,23 @@ function StalenessBadgePill({
   stalenessSeconds?: number;
 }) {
   const styles: Record<MarketStalenessBadge, string> = {
-    FRESH: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    DELAYED: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-    STALE: "bg-rose-500/10 text-rose-400 border-rose-500/30",
-    SAMPLE: "bg-rose-500/10 text-rose-400 border-rose-500/30",
+    FRESH: "bg-emerald-500/10 text-[#34D399]",
+    DELAYED: "bg-amber-500/10 text-amber-300",
+    STALE: "bg-rose-500/10 text-[#FB7185]",
+    SAMPLE: "bg-rose-500/10 text-[#FB7185]",
   };
   const label =
     badge === "DELAYED"
-      ? "15m DELAYED"
+      ? "15m Delayed"
       : badge === "STALE"
-      ? `STALE (${stalenessSeconds ?? "?"}s)`
+      ? `Stale (${stalenessSeconds ?? "?"}s)`
       : badge === "SAMPLE"
-      ? "SAMPLE"
-      : "FRESH";
+      ? "Sample"
+      : "Fresh";
 
   return (
     <span
-      className={`inline-flex items-center px-1.5 py-0.5 rounded border font-mono text-[10px] uppercase tracking-wider font-medium ${styles[badge]}`}
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${styles[badge]}`}
     >
       {label}
     </span>
@@ -836,10 +836,10 @@ export function ChatWorkspace() {
         onKeyDown={(e) => {
           if (!isEditing && (e.key === "Enter" || e.key === " ")) loadThread(t.id);
         }}
-        className={`group flex items-center justify-between px-2.5 py-2 rounded-md border text-left cursor-pointer transition-colors ${
+        className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-left cursor-pointer transition-colors ${
           isActive
-            ? "bg-zinc-900 border-zinc-700 text-zinc-100"
-            : "bg-transparent border-transparent hover:bg-zinc-900/60 hover:border-zinc-800/80 text-zinc-400"
+            ? "bg-[#202329] text-zinc-100"
+            : "bg-transparent hover:bg-[#191B20] text-[#94A3B8]"
         }`}
       >
         <div className="min-w-0 flex-1 pr-1.5">
@@ -893,7 +893,7 @@ export function ChatWorkspace() {
   };
 
   return (
-    <div className="h-[100dvh] overflow-hidden flex flex-col bg-zinc-950 text-zinc-100">
+    <div className="h-[100dvh] overflow-hidden flex flex-col bg-[#111215] text-zinc-100">
       <Header
         selectedInstrument={selectedInstrument}
         onSelectInstrument={setSelectedInstrument}
@@ -912,26 +912,26 @@ export function ChatWorkspace() {
 
       <div className="flex-1 min-h-0 flex max-w-[1640px] w-full mx-auto relative overflow-hidden">
         {/* Left Sidebar */}
-        <aside className="hidden lg:flex lg:w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-[#0c0c0e]">
-          <div className="p-3 border-b border-zinc-800/80">
+        <aside className="hidden lg:flex lg:w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#14161B]">
+          <div className="p-3 border-b border-white/[0.06]">
             <button
               type="button"
               onClick={handleNewChat}
-              className="w-full px-3 py-2 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors"
+              className="w-full px-3 py-2 rounded-xl bg-zinc-100 hover:bg-white text-[#111215] text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Chat</span>
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+          <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
             {threadsLoading ? (
-              <div className="flex items-center justify-center py-8 text-xs text-zinc-500 font-mono">
+              <div className="flex items-center justify-center py-8 text-xs text-[#94A3B8]">
                 <Loader2 className="w-3.5 h-3.5 animate-spin mr-2" />
                 Loading...
               </div>
             ) : threads.length === 0 ? (
-              <div className="px-3 py-6 text-center text-xs text-zinc-500">
+              <div className="px-3 py-6 text-center text-xs text-[#94A3B8]">
                 No past sessions yet.
               </div>
             ) : (
@@ -947,30 +947,30 @@ export function ChatWorkspace() {
               className="fixed inset-0 bg-black/70"
               onClick={() => setMobileSidebarOpen(false)}
             />
-            <div className="relative z-50 w-72 max-w-[85vw] bg-zinc-950 border-r border-zinc-800 flex flex-col h-full">
-              <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
-                <span className="text-xs font-mono uppercase tracking-wider text-zinc-300">
+            <div className="relative z-50 w-72 max-w-[85vw] bg-[#14161B] border-r border-white/[0.06] flex flex-col h-full">
+              <div className="p-3.5 border-b border-white/[0.06] flex items-center justify-between">
+                <span className="text-[13px] font-medium text-[#94A3B8]">
                   Chats
                 </span>
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(false)}
-                  className="p-1 text-zinc-400 hover:text-zinc-100"
+                  className="p-1 text-[#94A3B8] hover:text-zinc-100"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="p-3 border-b border-zinc-800">
+              <div className="p-3 border-b border-white/[0.06]">
                 <button
                   type="button"
                   onClick={handleNewChat}
-                  className="w-full px-3 py-2 rounded-md bg-zinc-100 text-zinc-950 text-xs font-semibold flex items-center justify-center space-x-1.5"
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-100 text-[#111215] text-xs font-semibold flex items-center justify-center space-x-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>New Chat</span>
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
                 {threads.map(renderThreadItem)}
               </div>
             </div>
@@ -992,8 +992,8 @@ export function ChatWorkspace() {
         >
           {/* Drag-and-Drop Overlay */}
           {isDragging && (
-            <div className="absolute inset-0 z-30 bg-zinc-950/90 border-2 border-dashed border-emerald-500/60 flex flex-col items-center justify-center pointer-events-none">
-              <ImagePlus className="w-8 h-8 text-emerald-400 mb-2" />
+            <div className="absolute inset-0 z-30 bg-[#111215]/90 border-2 border-dashed border-emerald-400/50 flex flex-col items-center justify-center pointer-events-none">
+              <ImagePlus className="w-8 h-8 text-[#34D399] mb-2" />
               <p className="text-sm font-semibold text-zinc-100">
                 Drop Chart Screenshot
               </p>
@@ -1001,12 +1001,12 @@ export function ChatWorkspace() {
           )}
 
           {/* Minimal Live Context Bar + Scalping Co-Pilot Controls */}
-          <div className="border-b border-zinc-800/80 bg-[#111113] px-3 sm:px-5 py-2 shrink-0 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="border-b border-white/[0.06] bg-[#16181D] px-4 sm:px-6 py-2.5 shrink-0 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen((v) => !v)}
-                className="lg:hidden p-1.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white"
+                className="lg:hidden p-1.5 rounded-lg bg-[#191B20] text-zinc-300 hover:text-white"
                 title="Toggle chats"
               >
                 {mobileSidebarOpen ? (
@@ -1017,15 +1017,15 @@ export function ChatWorkspace() {
               </button>
 
               {contextLoading && !contextSnapshot ? (
-                <div className="flex items-center space-x-2 text-xs font-mono text-zinc-400">
+                <div className="flex items-center space-x-2 text-xs text-[#94A3B8]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>Syncing {selectedInstrument}...</span>
                 </div>
               ) : contextError && !contextSnapshot ? (
-                <span className="text-xs text-rose-400">{contextError}</span>
+                <span className="text-xs text-[#FB7185]">{contextError}</span>
               ) : quote && regime ? (
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300">
+                  <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#191B20] text-zinc-300">
                     {contextSnapshot.instrument}
                   </span>
                   <span className="font-mono text-sm font-semibold tabular-nums text-zinc-100">
@@ -1035,21 +1035,25 @@ export function ChatWorkspace() {
                     })}
                   </span>
                   <span
-                    className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-medium ${
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                       shortBiasLabel === "BULLISH"
-                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                        ? "bg-emerald-500/10 text-[#34D399]"
                         : shortBiasLabel === "BEARISH"
-                        ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                        : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                        ? "bg-rose-500/10 text-[#FB7185]"
+                        : "bg-amber-500/10 text-amber-300"
                     }`}
                   >
-                    {shortBiasLabel}
+                    {shortBiasLabel === "BULLISH"
+                      ? "Bullish"
+                      : shortBiasLabel === "BEARISH"
+                      ? "Bearish"
+                      : shortBiasLabel}
                   </span>
                 </div>
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] font-mono text-zinc-400 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8] shrink-0">
               {/* Account Mode Selector */}
               <select
                 aria-label="Account Mode"
@@ -1061,7 +1065,7 @@ export function ChatWorkspace() {
                     window.localStorage.setItem("minbook_account_drawdown_mode", next);
                   }
                 }}
-                className="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 text-zinc-200 text-[11px] font-mono focus:outline-none focus:border-zinc-600"
+                className="px-2.5 py-1 rounded-lg bg-[#191B20] text-zinc-200 text-xs focus:outline-none"
                 title="Prop-firm or cash account drawdown rule"
               >
                 <option value="INTRADAY_UNREALIZED">Intraday Trailing</option>
@@ -1081,13 +1085,13 @@ export function ChatWorkspace() {
                 type="button"
                 onClick={() => journalFileInputRef.current?.click()}
                 disabled={importingJournal}
-                className="px-2 py-1 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white text-[11px] font-mono flex items-center space-x-1.5 transition-colors disabled:opacity-50"
+                className="px-2.5 py-1 rounded-lg bg-[#191B20] hover:bg-[#202329] text-zinc-200 hover:text-white text-xs font-medium flex items-center space-x-1.5 transition-colors disabled:opacity-50"
                 title="Import Google Slides PDF (File -> Print preview -> 1 slide with notes -> PDF) or JSON/CSV"
               >
                 {importingJournal ? (
-                  <Loader2 className="w-3 h-3 animate-spin text-emerald-400" />
+                  <Loader2 className="w-3 h-3 animate-spin text-[#34D399]" />
                 ) : (
-                  <FileUp className="w-3 h-3 text-emerald-400" />
+                  <FileUp className="w-3 h-3 text-[#34D399]" />
                 )}
                 <span>
                   {importingJournal
@@ -1102,7 +1106,7 @@ export function ChatWorkspace() {
 
               {quote && (
                 <>
-                  <span className="hidden xl:inline text-zinc-400 truncate max-w-[180px]">
+                  <span className="hidden xl:inline text-[#94A3B8] font-mono text-[11px] truncate max-w-[180px]">
                     {quote.source} · {formatTs(quote.timestamp)}
                   </span>
                   <StalenessBadgePill
@@ -1117,15 +1121,15 @@ export function ChatWorkspace() {
                   setKeyError(null);
                   setShowKeyPanel((v) => !v);
                 }}
-                className={`px-2 py-1 rounded border text-[11px] font-mono flex items-center space-x-1 transition-colors ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center space-x-1 transition-colors ${
                   aiConfigured
-                    ? "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                    : "bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300"
+                    ? "bg-[#191B20] hover:bg-[#202329] text-[#94A3B8] hover:text-zinc-100"
+                    : "bg-amber-500/10 hover:bg-amber-500/20 text-amber-300"
                 }`}
                 title="Manage your encrypted Gemini API key"
               >
                 <KeyRound className="w-3 h-3" />
-                <span className="hidden md:inline">
+                <span className="hidden md:inline font-mono">
                   {aiConfigured ? keyHint || "Key Ready" : "Add Key"}
                 </span>
               </button>
@@ -1134,7 +1138,7 @@ export function ChatWorkspace() {
                 type="button"
                 onClick={() => fetchContext(true)}
                 disabled={contextLoading}
-                className="p-1.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 disabled:opacity-50"
+                className="p-1.5 rounded-full bg-[#191B20] hover:bg-[#202329] text-[#94A3B8] hover:text-zinc-100 disabled:opacity-50 transition-colors"
                 title="Refresh market context"
                 aria-label="Refresh market context"
               >
@@ -1147,10 +1151,10 @@ export function ChatWorkspace() {
 
           {journalImportNotice && (
             <div
-              className={`mx-3 sm:mx-6 mt-2.5 rounded-md border px-3 py-2 text-xs flex items-center justify-between gap-2 ${
+              className={`mx-4 sm:mx-6 mt-3 rounded-xl px-4 py-2.5 text-xs flex items-center justify-between gap-2 ${
                 journalImportNotice.type === "success"
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                  : "border-rose-500/30 bg-rose-500/10 text-rose-300"
+                  ? "bg-emerald-500/10 text-[#34D399]"
+                  : "bg-rose-500/10 text-[#FB7185]"
               }`}
             >
               <span>{journalImportNotice.text}</span>
@@ -1167,10 +1171,10 @@ export function ChatWorkspace() {
 
           {/* On-Site Encrypted API Key Setup / Manager */}
           {(!aiConfigured || showKeyPanel) && (
-            <div className="mx-3 sm:mx-6 mt-3 rounded-lg border border-zinc-800 bg-[#111113] px-3.5 py-3 text-xs space-y-2.5">
+            <div className="mx-4 sm:mx-6 mt-3 rounded-xl bg-[#191B20] px-4 py-3.5 text-xs space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center space-x-2 text-zinc-200">
-                  <KeyRound className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <KeyRound className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="font-medium">
                     {aiConfigured
                       ? `Gemini API Key (${keySource === "USER" ? `Saved ${keyHint || ""}` : "Server Env"})`
@@ -1183,7 +1187,7 @@ export function ChatWorkspace() {
                     href="https://aistudio.google.com/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center space-x-1 px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-medium text-[11px] transition-colors"
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#202329] hover:bg-[#272A33] text-zinc-200 font-medium text-xs transition-colors"
                   >
                     <span>Get free key here</span>
                     <ExternalLink className="w-3 h-3" />
@@ -1192,7 +1196,7 @@ export function ChatWorkspace() {
                     <button
                       type="button"
                       onClick={() => setShowKeyPanel(false)}
-                      className="p-1 text-zinc-500 hover:text-zinc-200"
+                      className="p-1 text-[#94A3B8] hover:text-zinc-200"
                       aria-label="Close key settings"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -1212,13 +1216,13 @@ export function ChatWorkspace() {
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
                   placeholder="Paste Gemini API key (AIza...)"
-                  className="flex-1 px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#111215] text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-white/20"
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="submit"
                     disabled={savingKey || !apiKeyInput.trim()}
-                    className="px-3 py-1.5 rounded bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition-colors disabled:opacity-40 flex items-center space-x-1.5"
+                    className="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-white text-[#111215] font-semibold text-xs transition-colors disabled:opacity-40 flex items-center space-x-1.5"
                   >
                     {savingKey && <Loader2 className="w-3 h-3 animate-spin" />}
                     <span>{savingKey ? "Verifying..." : "Save Key"}</span>
@@ -1228,7 +1232,7 @@ export function ChatWorkspace() {
                       type="button"
                       onClick={handleRemoveApiKey}
                       disabled={savingKey}
-                      className="px-2.5 py-1.5 rounded bg-zinc-900 hover:bg-rose-500/15 border border-zinc-800 hover:border-rose-500/30 text-zinc-400 hover:text-rose-300 text-xs transition-colors"
+                      className="px-3 py-2 rounded-lg bg-[#202329] hover:bg-rose-500/15 text-[#94A3B8] hover:text-[#FB7185] text-xs transition-colors"
                     >
                       Remove
                     </button>
@@ -1237,38 +1241,38 @@ export function ChatWorkspace() {
               </form>
 
               {keyError && (
-                <div className="text-[11px] text-rose-400 flex items-center space-x-1.5">
+                <div className="text-xs text-[#FB7185] flex items-center space-x-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span>{keyError}</span>
                 </div>
               )}
 
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-xs text-[#94A3B8]">
                 Encrypted with AES-256-GCM on the server and scoped strictly to your account. Never exposed to the browser.
               </p>
             </div>
           )}
 
           {/* Message List */}
-          <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-5">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
             {messages.length === 0 ? (
               <div className="max-w-xl mx-auto mt-8 sm:mt-14 space-y-5">
                 <div>
                   <h1 className="text-base font-semibold text-zinc-100">
                     NQ / MNQ Strat Co-Pilot
                   </h1>
-                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                    Paste (<code className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[11px] text-zinc-300">Cmd+V</code>) or drop a chart screenshot, or ask about today&apos;s setups. Grounded in live MinBook levels, Strat rules, and your journal.
+                  <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
+                    Paste (<code className="px-1.5 py-0.5 rounded bg-[#191B20] font-mono text-[11px] text-zinc-300">Cmd+V</code>) or drop a chart screenshot, or ask about today&apos;s setups. Grounded in live MinBook levels, Strat rules, and your journal.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2">
+                <div className="grid grid-cols-1 gap-2.5">
                   {STARTER_PROMPTS.map((item) => (
                     <button
                       key={item.title}
                       type="button"
                       onClick={() => submitPrompt(item.prompt)}
-                      className="text-left px-3.5 py-2.5 rounded-lg border border-zinc-800/80 bg-[#111113] hover:bg-zinc-900 hover:border-zinc-700 transition-colors"
+                      className="text-left px-4 py-3 rounded-xl bg-[#191B20] hover:bg-[#202329] transition-colors"
                     >
                       <div className="text-xs font-medium text-zinc-100">
                         {item.title}
@@ -1294,14 +1298,14 @@ export function ChatWorkspace() {
                       <div
                         className={`w-full ${
                           isUser ? "max-w-[85%] sm:max-w-[75%]" : "max-w-full"
-                        } rounded-lg border ${
+                        } rounded-xl ${
                           isUser
-                            ? "px-4 py-3 bg-zinc-900/90 border-zinc-700/80 text-zinc-100"
-                            : "px-4 sm:px-5 py-3.5 sm:py-4 bg-[#111113] border-zinc-800/80 text-zinc-200"
+                            ? "px-4 py-3.5 bg-[#202329] text-zinc-100"
+                            : "px-5 py-4 bg-[#191B20] text-zinc-200"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
+                          <span className="text-xs font-medium text-[#94A3B8]">
                             {isUser ? "You" : "MinBook AI"}
                           </span>
 
@@ -1311,12 +1315,12 @@ export function ChatWorkspace() {
                                 <button
                                   type="button"
                                   onClick={() => handleCopyMessage(message)}
-                                  className="p-1 rounded hover:bg-zinc-800 text-zinc-500 hover:text-zinc-200 transition-colors"
+                                  className="p-1 rounded-lg hover:bg-[#202329] text-[#94A3B8] hover:text-zinc-200 transition-colors"
                                   title="Copy"
                                   aria-label="Copy response"
                                 >
                                   {copiedMsgId === message.id ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                    <Check className="w-3.5 h-3.5 text-[#34D399]" />
                                   ) : (
                                     <Copy className="w-3.5 h-3.5" />
                                   )}
@@ -1326,7 +1330,7 @@ export function ChatWorkspace() {
                                 <button
                                   type="button"
                                   onClick={() => handleRegenerate(message.id)}
-                                  className="p-1 rounded hover:bg-zinc-800 text-zinc-500 hover:text-zinc-200 transition-colors"
+                                  className="p-1 rounded-lg hover:bg-[#202329] text-[#94A3B8] hover:text-zinc-200 transition-colors"
                                   title="Regenerate"
                                   aria-label="Regenerate response"
                                 >
@@ -1346,7 +1350,7 @@ export function ChatWorkspace() {
                               return (
                                 <div
                                   key={`${message.id}-img-${idx}`}
-                                  className="relative group inline-block rounded-md overflow-hidden border border-zinc-800 bg-zinc-950"
+                                  className="relative group inline-block rounded-xl overflow-hidden bg-[#111215]"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
@@ -1358,7 +1362,7 @@ export function ChatWorkspace() {
                                   <button
                                     type="button"
                                     onClick={() => setLightboxUrl(part.url)}
-                                    className="absolute top-2 right-2 p-1 rounded bg-zinc-950/80 border border-zinc-700 text-zinc-300 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    className="absolute top-2 right-2 p-1 rounded-lg bg-[#191B20]/90 text-zinc-300 opacity-0 group-hover:opacity-100 transition-opacity"
                                     title="Expand"
                                   >
                                     <Maximize2 className="w-3.5 h-3.5" />
@@ -1396,9 +1400,9 @@ export function ChatWorkspace() {
                               return (
                                 <div
                                   key={`${message.id}-tool-${idx}`}
-                                  className="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-400"
+                                  className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.05] text-[11px] font-medium text-[#94A3B8]"
                                 >
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                  <CheckCircle2 className="w-3 h-3 text-[#34D399]" />
                                   <span>
                                     {part.type === "tool-query_personal_journal"
                                       ? "Personal Journal Queried"
@@ -1417,22 +1421,22 @@ export function ChatWorkspace() {
                 })}
 
                 {isBusy && (
-                  <div className="flex items-center space-x-2 text-xs font-mono text-zinc-400 px-1">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                  <div className="flex items-center space-x-2 text-xs text-[#94A3B8] px-1">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#34D399]" />
                     <span>Thinking...</span>
                   </div>
                 )}
 
                 {chatError && (
-                  <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-3 flex items-start justify-between gap-3 text-xs text-rose-300">
+                  <div className="rounded-xl bg-rose-500/10 p-3.5 flex items-start justify-between gap-3 text-xs text-rose-200">
                     <div className="flex items-start space-x-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#FB7185]" />
                       <span>{chatError.message || "Could not complete response."}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleRegenerate()}
-                      className="shrink-0 px-2 py-1 rounded bg-zinc-900 border border-zinc-700 text-zinc-200 hover:bg-zinc-800 flex items-center space-x-1 font-mono text-[11px]"
+                      className="shrink-0 px-2.5 py-1 rounded-lg bg-[#191B20] text-zinc-200 hover:bg-[#202329] flex items-center space-x-1 text-xs font-medium"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Retry</span>
@@ -1446,36 +1450,36 @@ export function ChatWorkspace() {
           </div>
 
           {/* Clean Composer */}
-          <div className="border-t border-zinc-800/80 bg-[#0c0c0e] px-3 sm:px-6 py-3 shrink-0">
+          <div className="border-t border-white/[0.06] bg-[#14161B] px-4 sm:px-6 py-3 shrink-0">
             <div className="max-w-3xl mx-auto">
               {attachments.length > 0 && (
                 <div className="flex flex-wrap gap-2 pb-2.5">
                   {attachments.map((att) => (
                     <div
                       key={att.localId}
-                      className="relative flex items-center space-x-2 p-1.5 pr-7 rounded-md bg-zinc-900 border border-zinc-800"
+                      className="relative flex items-center space-x-2 p-2 pr-7 rounded-xl bg-[#191B20]"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={att.previewUrl}
                         alt={att.filename}
-                        className="w-11 h-11 rounded object-cover border border-zinc-800"
+                        className="w-11 h-11 rounded-lg object-cover"
                       />
                       <div className="min-w-0 max-w-[140px]">
                         <div className="text-[11px] text-zinc-200 truncate font-mono">
                           {att.filename}
                         </div>
                         {att.uploading ? (
-                          <div className="text-[10px] text-amber-400 font-mono flex items-center space-x-1 mt-0.5">
+                          <div className="text-[11px] text-amber-300 flex items-center space-x-1 mt-0.5">
                             <Loader2 className="w-3 h-3 animate-spin" />
                             <span>Uploading...</span>
                           </div>
                         ) : att.error ? (
-                          <div className="text-[10px] text-rose-400 font-mono truncate mt-0.5">
+                          <div className="text-[11px] text-[#FB7185] truncate mt-0.5">
                             {att.error}
                           </div>
                         ) : (
-                          <div className="text-[10px] text-emerald-400 font-mono flex items-center space-x-1 mt-0.5">
+                          <div className="text-[11px] text-[#34D399] flex items-center space-x-1 mt-0.5">
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Ready</span>
                           </div>
@@ -1484,7 +1488,7 @@ export function ChatWorkspace() {
                       <button
                         type="button"
                         onClick={() => removeAttachment(att.localId)}
-                        className="absolute top-1 right-1 p-0.5 rounded bg-zinc-950 text-zinc-400 hover:text-zinc-100"
+                        className="absolute top-1.5 right-1.5 p-0.5 rounded-full bg-[#14161B] text-[#94A3B8] hover:text-zinc-100"
                         title="Remove"
                       >
                         <X className="w-3 h-3" />
@@ -1499,7 +1503,7 @@ export function ChatWorkspace() {
                   e.preventDefault();
                   submitPrompt();
                 }}
-                className="flex items-end space-x-2 rounded-lg border border-zinc-800 bg-zinc-950 p-2 focus-within:border-zinc-600 transition-colors"
+                className="flex items-end space-x-2 rounded-xl bg-[#191B20] p-2 focus-within:ring-1 focus-within:ring-white/15 transition-shadow"
               >
                 <input
                   ref={fileInputRef}
@@ -1520,7 +1524,7 @@ export function ChatWorkspace() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isBusy}
-                  className="p-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition-colors shrink-0 disabled:opacity-50"
+                  className="p-2 rounded-lg bg-[#202329] hover:bg-[#272A33] text-zinc-300 hover:text-white transition-colors shrink-0 disabled:opacity-50"
                   title="Attach chart screenshot (or paste Cmd+V)"
                   aria-label="Attach chart screenshot"
                 >
@@ -1539,14 +1543,14 @@ export function ChatWorkspace() {
                     }
                   }}
                   placeholder={`Ask about ${selectedInstrument} Strat setups or paste a chart (Cmd+V)...`}
-                  className="flex-1 bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none resize-none py-1.5 min-h-[36px] max-h-[160px]"
+                  className="flex-1 bg-transparent text-sm text-zinc-100 placeholder:text-[#94A3B8]/60 focus:outline-none resize-none py-1.5 min-h-[36px] max-h-[160px]"
                 />
 
                 {isBusy ? (
                   <button
                     type="button"
                     onClick={() => stop()}
-                    className="px-3 py-2 rounded-md bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-medium flex items-center space-x-1 shrink-0"
+                    className="px-3.5 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-[#FB7185] text-xs font-medium flex items-center space-x-1 shrink-0"
                   >
                     <Square className="w-3.5 h-3.5 fill-current" />
                     <span>Stop</span>
@@ -1559,7 +1563,7 @@ export function ChatWorkspace() {
                       (!input.trim() &&
                         !attachments.some((a) => !a.uploading && !a.error && a.signedUrl))
                     }
-                    className="px-3 py-2 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold flex items-center space-x-1.5 shrink-0 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-white text-[#111215] text-xs font-semibold flex items-center space-x-1.5 shrink-0 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Send</span>
@@ -1574,13 +1578,13 @@ export function ChatWorkspace() {
       {/* Fullscreen Chart Lightbox */}
       {lightboxUrl && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#111215]/95 flex items-center justify-center p-4"
           onClick={() => setLightboxUrl(null)}
         >
           <button
             type="button"
             onClick={() => setLightboxUrl(null)}
-            className="absolute top-4 right-4 p-2 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-200 hover:text-white"
+            className="absolute top-4 right-4 p-2 rounded-full bg-[#191B20] text-zinc-200 hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>
@@ -1588,7 +1592,7 @@ export function ChatWorkspace() {
           <img
             src={lightboxUrl}
             alt="Chart preview"
-            className="max-w-full max-h-[90vh] object-contain rounded border border-zinc-800"
+            className="max-w-full max-h-[90vh] object-contain rounded-xl"
             onClick={(e) => e.stopPropagation()}
           />
         </div>

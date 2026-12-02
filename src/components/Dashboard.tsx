@@ -279,7 +279,7 @@ export function Dashboard() {
   const isBear = plainBrief?.direction === "BEARISH";
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#111215] text-zinc-100 flex flex-col font-sans">
       <Header
         lastUpdated={brief?.generatedAt}
         secondsAgo={secondsAgo}
@@ -303,25 +303,25 @@ export function Dashboard() {
         }}
       />
 
-      <main className="flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 space-y-3.5">
+      <main className="flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
         {loading && !brief && (
-          <div className="p-12 rounded-lg bg-zinc-900/50 border border-zinc-800 text-center space-y-2.5">
-            <RefreshCw className="w-4 h-4 text-zinc-400 animate-spin mx-auto" />
-            <p className="text-xs text-zinc-400 font-mono">
+          <div className="p-12 rounded-xl bg-[#191B20] text-center space-y-2.5">
+            <RefreshCw className="w-4 h-4 text-[#94A3B8] animate-spin mx-auto" />
+            <p className="text-xs text-[#94A3B8]">
               Loading market bias, bounce zones, and targets...
             </p>
           </div>
         )}
 
         {error && (
-          <div className="p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-between text-xs text-rose-300">
+          <div className="p-4 rounded-xl bg-rose-500/10 flex items-center justify-between text-xs text-rose-200">
             <div className="flex items-center space-x-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-[#FB7185]" />
               <span>{error}</span>
             </div>
             <button
               onClick={() => fetchBrief(true)}
-              className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-700 font-mono"
+              className="px-3 py-1.5 rounded-lg bg-[#191B20] hover:bg-[#202329] text-zinc-100 text-xs font-medium transition-colors"
             >
               Retry
             </button>
@@ -332,39 +332,39 @@ export function Dashboard() {
           <>
             {/* Feed Delay / News Warning Banners (only shown when active) */}
             {plan.isDelayedFeedWarningActive && !selectedReplayFrame && (
-              <div className="px-3.5 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 font-mono">
+              <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <div className="flex items-center space-x-2">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="font-semibold text-[11px] uppercase">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="font-medium text-xs">
                     {plan.delayedFeedBannerText}
                   </span>
                 </div>
-                <span className="text-[11px] text-amber-400/80">
+                <span className="text-[11px] text-amber-300/80">
                   Free web quotes carry a 10–15m CME delay.
                 </span>
               </div>
             )}
 
             {plan.newsBufferWarning && !selectedReplayFrame && (
-              <div className="px-3.5 py-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center space-x-2">
-                <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <div className="px-4 py-2.5 rounded-xl bg-rose-500/10 text-rose-200 text-xs flex items-center space-x-2">
+                <AlertCircle className="w-3.5 h-3.5 text-[#FB7185] shrink-0" />
                 <span className="font-medium">{plan.newsBufferWarning}</span>
               </div>
             )}
 
             {/* 1. CLEAN BIAS HERO + 12H HOUR-BY-HOUR REPLAY & HORIZON OUTLOOK */}
-            <div className="rounded-lg bg-zinc-900/80 border border-zinc-800/80 p-4 sm:p-5 space-y-3.5">
+            <div className="rounded-xl bg-[#191B20] p-5 sm:p-6 space-y-5">
               {/* Top Row: Direction Bias, Risk Badge, Spot Price */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="space-y-1">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-mono font-bold uppercase tracking-wider border ${
+                      className={`inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-medium ${
                         isBull
-                          ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                          ? "bg-emerald-500/10 text-[#34D399]"
                           : isBear
-                          ? "bg-rose-500/15 text-rose-400 border-rose-500/30"
-                          : "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                          ? "bg-rose-500/10 text-[#FB7185]"
+                          : "bg-amber-500/10 text-amber-300"
                       }`}
                     >
                       {isBull ? (
@@ -374,24 +374,30 @@ export function Dashboard() {
                       ) : (
                         <ShieldAlert className="w-3.5 h-3.5" />
                       )}
-                      <span>{plainBrief.direction}</span>
+                      <span>
+                        {plainBrief.direction === "BULLISH"
+                          ? "Bullish"
+                          : plainBrief.direction === "BEARISH"
+                          ? "Bearish"
+                          : plainBrief.direction}
+                      </span>
                     </span>
 
-                    <span className="px-2 py-1 rounded bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-zinc-300">
+                    <span className="px-2.5 py-1 rounded-full bg-white/[0.05] text-xs font-medium text-zinc-300">
                       {plainBrief.gameplan.sessionLabel}
                     </span>
 
-                    <span className="px-2 py-1 rounded bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-zinc-400">
+                    <span className="px-2.5 py-1 rounded-full bg-white/[0.05] text-xs font-medium text-[#94A3B8]">
                       {plainBrief.scoreSummary}
                     </span>
 
                     <span
-                      className={`px-2 py-1 rounded text-[11px] font-mono font-semibold border ${
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium ${
                         plainBrief.riskStatus.tone === "emerald"
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                          ? "bg-emerald-500/10 text-[#34D399]"
                           : plainBrief.riskStatus.tone === "amber"
-                          ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                          : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                          ? "bg-amber-500/10 text-amber-300"
+                          : "bg-rose-500/10 text-[#FB7185]"
                       }`}
                       title={plainBrief.riskStatus.reason}
                     >
@@ -399,34 +405,40 @@ export function Dashboard() {
                     </span>
 
                     {selectedReplayFrame && (
-                      <span className="px-2 py-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-mono font-semibold">
-                        REPLAY · {selectedReplayLabel} {timezoneCode}
+                      <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 text-xs font-medium">
+                        Replay · <span className="font-mono tabular-nums">{selectedReplayLabel} {timezoneCode}</span>
                       </span>
                     )}
                   </div>
 
-                  <h1 className="text-base sm:text-lg font-semibold text-zinc-100 tracking-tight pt-1">
+                  <h1 className="text-lg sm:text-xl font-semibold text-zinc-100 tracking-tight">
                     {plainBrief.verdictTitle}
                   </h1>
-                  <p className="text-xs text-zinc-400 leading-relaxed max-w-3xl">
+                  <p className="text-sm text-[#94A3B8] leading-relaxed max-w-3xl">
                     {plainBrief.verdictSubtitle}
                   </p>
                 </div>
 
                 {/* Right: Live or Replay Price & Toggle Quant Facts */}
-                <div className="flex md:flex-col items-center md:items-end justify-between gap-2 shrink-0">
-                  <div className="text-right font-mono tabular-nums">
-                    <div className="text-[11px] text-zinc-500 uppercase">
-                      {quote.displaySymbol}{" "}
-                      {selectedReplayFrame ? `${selectedReplayLabel} Bar Close` : "Futures Spot"}
+                <div className="flex md:flex-col items-center md:items-end justify-between gap-2.5 shrink-0">
+                  <div className="text-right">
+                    <div className="text-xs text-[#94A3B8] font-medium">
+                      <span className="font-mono">{quote.displaySymbol}</span>{" "}
+                      {selectedReplayFrame ? (
+                        <span>
+                          <span className="font-mono tabular-nums">{selectedReplayLabel}</span> bar close
+                        </span>
+                      ) : (
+                        "Futures Spot"
+                      )}
                     </div>
-                    <div className="flex items-baseline space-x-1.5 justify-end">
+                    <div className="flex items-baseline space-x-2 justify-end font-mono tabular-nums mt-0.5">
                       <span
-                        className={`text-xl font-bold transition-colors duration-150 ${
+                        className={`text-2xl font-bold transition-colors duration-150 ${
                           !selectedReplayFrame && priceFlash === "up"
-                            ? "text-emerald-400"
+                            ? "text-[#4ADE80]"
                             : !selectedReplayFrame && priceFlash === "down"
-                            ? "text-rose-400"
+                            ? "text-[#F87171]"
                             : "text-zinc-100"
                         }`}
                       >
@@ -434,7 +446,7 @@ export function Dashboard() {
                       </span>
                       <span
                         className={`text-xs font-semibold ${
-                          quote.change >= 0 ? "text-emerald-400" : "text-rose-400"
+                          quote.change >= 0 ? "text-[#34D399]" : "text-[#FB7185]"
                         }`}
                       >
                         {quote.change >= 0 ? "+" : ""}
@@ -445,14 +457,14 @@ export function Dashboard() {
 
                   <button
                     onClick={() => setShowQuantMath(!showQuantMath)}
-                    className="px-2.5 py-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-mono text-zinc-300 flex items-center space-x-1.5 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-[#14161B] hover:bg-[#202329] text-xs font-medium text-zinc-300 flex items-center space-x-1.5 transition-colors"
                   >
-                    <BarChart3 className="w-3.5 h-3.5 text-zinc-400" />
+                    <BarChart3 className="w-3.5 h-3.5 text-[#94A3B8]" />
                     <span>{showQuantMath ? "Hide Quant Math" : "Show Quant Math"}</span>
                     {showQuantMath ? (
-                      <ChevronUp className="w-3 h-3" />
+                      <ChevronUp className="w-3 h-3 text-[#94A3B8]" />
                     ) : (
-                      <ChevronDown className="w-3 h-3" />
+                      <ChevronDown className="w-3 h-3 text-[#94A3B8]" />
                     )}
                   </button>
                 </div>
@@ -460,19 +472,19 @@ export function Dashboard() {
 
               {/* Last 12 Hours Hour-by-Hour Prediction & Chart Replay Timeline */}
               {replayFrames.length > 0 && (
-                <div className="pt-3 border-t border-zinc-800/70 space-y-2">
+                <div className="pt-4 border-t border-white/[0.06] space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center space-x-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-                      <Clock className="w-3.5 h-3.5 text-amber-400" />
+                    <div className="flex items-center space-x-2 text-[13px] font-medium text-[#94A3B8]">
+                      <Clock className="w-3.5 h-3.5 text-amber-300" />
                       <span>12H Hour-by-Hour Replay (Chart &amp; Predictions)</span>
                     </div>
 
-                    <div className="flex items-center space-x-1.5 font-mono text-[11px]">
+                    <div className="flex items-center space-x-1.5 text-xs">
                       <button
                         type="button"
                         onClick={() => stepReplayHour(-1)}
                         disabled={selectedReplayIndex === 0}
-                        className="px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none border border-zinc-800 text-zinc-300 flex items-center space-x-0.5"
+                        className="px-2.5 py-1 rounded-lg bg-[#14161B] hover:bg-[#202329] disabled:opacity-40 disabled:pointer-events-none text-zinc-300 font-mono text-[11px] flex items-center space-x-0.5 transition-colors"
                         title="Step 1 hour back"
                       >
                         <ChevronLeft className="w-3 h-3" />
@@ -482,7 +494,7 @@ export function Dashboard() {
                         type="button"
                         onClick={() => stepReplayHour(1)}
                         disabled={!selectedReplayFrame}
-                        className="px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none border border-zinc-800 text-zinc-300 flex items-center space-x-0.5"
+                        className="px-2.5 py-1 rounded-lg bg-[#14161B] hover:bg-[#202329] disabled:opacity-40 disabled:pointer-events-none text-zinc-300 font-mono text-[11px] flex items-center space-x-0.5 transition-colors"
                         title="Step 1 hour forward"
                       >
                         <span>+1h</span>
@@ -492,7 +504,7 @@ export function Dashboard() {
                         <button
                           type="button"
                           onClick={() => setSelectedReplayId(null)}
-                          className="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold"
+                          className="px-2.5 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-[#34D399] font-medium text-xs transition-colors"
                         >
                           Back to Live
                         </button>
@@ -500,15 +512,15 @@ export function Dashboard() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                     {replayFrames.map((frame) => {
                       const isActive = selectedReplayId === frame.id;
                       const dotColor =
                         frame.plainBrief.direction === "BULLISH"
-                          ? "bg-emerald-400"
+                          ? "bg-[#34D399]"
                           : frame.plainBrief.direction === "BEARISH"
-                          ? "bg-rose-400"
-                          : "bg-amber-400";
+                          ? "bg-[#FB7185]"
+                          : "bg-amber-300";
                       const shortHour = new Date(frame.anchorTimeMs).toLocaleTimeString("en-US", {
                         timeZone: timezone,
                         hour: "numeric",
@@ -521,10 +533,10 @@ export function Dashboard() {
                           type="button"
                           onClick={() => setSelectedReplayId(frame.id)}
                           title={`${shortHour} ${timezoneCode} · Spot ${frame.replayBrief.quote.price.toFixed(2)} · ${frame.plainBrief.direction}${frame.outcome1h ? ` · +1H: ${frame.outcome1h.summaryLabel}` : ""}`}
-                          className={`px-2 py-1 rounded text-[11px] font-mono shrink-0 border flex items-center space-x-1.5 transition-colors ${
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono tabular-nums shrink-0 flex items-center space-x-1.5 transition-colors ${
                             isActive
-                              ? "bg-amber-500/20 border-amber-400/70 text-amber-200 font-bold"
-                              : "bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
+                              ? "bg-amber-500/15 text-amber-200 font-semibold"
+                              : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-100 hover:bg-[#202329]"
                           }`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
@@ -536,34 +548,38 @@ export function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setSelectedReplayId(null)}
-                      className={`px-2.5 py-1 rounded text-[11px] font-mono shrink-0 border flex items-center space-x-1.5 transition-colors ${
+                      className={`px-3 py-1 rounded-lg text-[11px] font-medium shrink-0 flex items-center space-x-1.5 transition-colors ${
                         !selectedReplayFrame
-                          ? "bg-emerald-500/20 border-emerald-400/70 text-emerald-300 font-bold"
-                          : "bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                          ? "bg-emerald-500/15 text-[#34D399]"
+                          : "bg-[#14161B] text-[#94A3B8] hover:text-zinc-100 hover:bg-[#202329]"
                       }`}
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>LIVE</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
+                      <span>Live</span>
                     </button>
                   </div>
                 </div>
               )}
 
               {/* Intraday Scalp (5m / 15m / 1H) Outlooks */}
-              <div className="pt-3 border-t border-zinc-800/70 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-                  <span>
+              <div className="pt-4 border-t border-white/[0.06] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium text-[#94A3B8]">
                     {selectedReplayFrame
-                      ? `Horizon Outlook As Of ${selectedReplayLabel} ${timezoneCode}`
+                      ? `Horizon Outlook as of ${selectedReplayLabel} ${timezoneCode}`
                       : "Intraday Outlook (5m / 15m / 1H)"}
                   </span>
-                  <span>
+                  <span className="text-xs text-[#94A3B8]">
                     {activeBrief.dataSource.providerName} ·{" "}
-                    {formattedExchangeTime ? `${formattedExchangeTime} ${timezoneCode} · ` : ""}
-                    {activeBrief.dataSource.quoteStatus}
+                    {formattedExchangeTime ? (
+                      <span className="font-mono tabular-nums">
+                        {formattedExchangeTime} {timezoneCode} ·{" "}
+                      </span>
+                    ) : null}
+                    <span className="font-medium">{activeBrief.dataSource.quoteStatus}</span>
                   </span>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {(!selectedReplayFrame && plainBrief.intradayScalpOutlooks?.length > 0
                     ? plainBrief.intradayScalpOutlooks
                     : plainBrief.horizonPredictions
@@ -577,39 +593,54 @@ export function Dashboard() {
                     return (
                       <div
                         key={item.horizon}
-                        className="px-3 py-2.5 rounded-md bg-zinc-950/70 border border-zinc-800/80 space-y-1.5"
+                        className="p-5 rounded-xl bg-[#14161B] hover:bg-[#202329]/70 transition-colors space-y-2"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-[13px] font-medium text-[#94A3B8]">
                             {item.label}
                           </span>
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                               item.bias === "BULLISH"
-                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                ? "bg-emerald-500/10 text-[#34D399]"
                                 : item.bias === "BEARISH"
-                                ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                                : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                                ? "bg-rose-500/10 text-[#FB7185]"
+                                : "bg-amber-500/10 text-amber-300"
                             }`}
                           >
-                            {item.bias}
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                item.bias === "BULLISH"
+                                  ? "bg-[#34D399]"
+                                  : item.bias === "BEARISH"
+                                  ? "bg-[#FB7185]"
+                                  : "bg-amber-300"
+                              }`}
+                            />
+                            <span>
+                              {item.bias === "BULLISH"
+                                ? "Bullish"
+                                : item.bias === "BEARISH"
+                                ? "Bearish"
+                                : item.bias}
+                            </span>
                           </span>
                         </div>
-                        <p className="text-xs text-zinc-200 leading-snug">
+                        <p className="text-xs text-zinc-200 leading-relaxed">
                           {item.summary}
                         </p>
                         {realized && (
-                          <div className="pt-1 border-t border-zinc-800/70 flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
-                            <span className="text-zinc-500">
+                          <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono tabular-nums">
+                            <span className="text-[#94A3B8]">
                               Actual +{realized.hoursAhead}H: {realized.price.toFixed(2)}
                             </span>
                             <span
                               className={
                                 realized.alignment === "ALIGNED"
-                                  ? "text-emerald-400 font-semibold"
+                                  ? "text-[#34D399] font-medium"
                                   : realized.alignment === "OPPOSITE"
-                                  ? "text-rose-400 font-semibold"
-                                  : "text-zinc-400"
+                                  ? "text-[#FB7185] font-medium"
+                                  : "text-[#94A3B8]"
                               }
                             >
                               {realized.summaryLabel}
@@ -624,34 +655,40 @@ export function Dashboard() {
 
               {/* Quant Facts & Math Grid (Plain English + Real Numbers) */}
               {showQuantMath && (
-                <div className="pt-3 border-t border-zinc-800/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                <div className="pt-4 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {plainBrief.quantFacts.map((fact) => (
                     <div
                       key={fact.id}
-                      className="p-3 rounded-lg bg-zinc-950/70 border border-zinc-800/80 space-y-1"
+                      className="p-4 rounded-xl bg-[#14161B] space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                        <span className="text-xs font-medium text-[#94A3B8]">
                           {fact.label}
                         </span>
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                             fact.status === "BULLISH"
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                              ? "bg-emerald-500/10 text-[#34D399]"
                               : fact.status === "BEARISH"
-                              ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                              ? "bg-rose-500/10 text-[#FB7185]"
                               : fact.status === "CAUTION"
-                              ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                              : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                              ? "bg-amber-500/10 text-amber-300"
+                              : "bg-white/[0.06] text-[#94A3B8]"
                           }`}
                         >
-                          {fact.status}
+                          {fact.status === "BULLISH"
+                            ? "Bullish"
+                            : fact.status === "BEARISH"
+                            ? "Bearish"
+                            : fact.status === "CAUTION"
+                            ? "Caution"
+                            : fact.status}
                         </span>
                       </div>
-                      <div className="text-xs font-medium text-zinc-200 leading-snug">
+                      <div className="text-xs font-medium text-zinc-100 leading-snug">
                         {fact.headline}
                       </div>
-                      <div className="text-[11px] font-mono text-zinc-500 leading-snug tabular-nums">
+                      <div className="text-[11px] font-mono text-[#94A3B8] leading-snug tabular-nums">
                         {fact.mathDetail}
                       </div>
                     </div>
@@ -661,43 +698,44 @@ export function Dashboard() {
             </div>
 
             {/* 1B. FUTURES DAY-TRADING GAMEPLAN (Minimizable: Stop Hunt, Stop Loss Room & Key Reminders) */}
-            <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden">
+            <div className="rounded-xl bg-[#191B20] overflow-hidden">
               <button
                 type="button"
                 onClick={toggleGameplan}
-                className="w-full px-4 py-2 bg-zinc-950/60 hover:bg-zinc-900/80 transition-colors flex items-center justify-between text-xs font-mono"
+                className="w-full px-5 py-3.5 hover:bg-[#202329]/70 transition-colors flex items-center justify-between text-xs"
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-[13px] font-medium text-zinc-200">
                     Futures Gameplan
                   </span>
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-zinc-900 text-zinc-400 border border-zinc-800">
-                    {plainBrief.gameplan.sessionLabel} · {plainBrief.gameplan.sessionWindowHuman}
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.05] text-[#94A3B8]">
+                    {plainBrief.gameplan.sessionLabel} ·{" "}
+                    <span className="font-mono tabular-nums">{plainBrief.gameplan.sessionWindowHuman}</span>
                   </span>
                   {!showGameplan && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span
-                        className={`px-1.5 py-0.2 rounded font-bold border ${
+                        className={`px-2.5 py-0.5 rounded-full font-medium ${
                           plainBrief.gameplan.stopHunt.shouldWait
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                            : "bg-zinc-800 text-zinc-300 border-zinc-700"
+                            ? "bg-amber-500/10 text-amber-300"
+                            : "bg-white/[0.06] text-zinc-300"
                         }`}
                       >
                         {plainBrief.gameplan.stopHunt.badge}
                       </span>
                       <span
-                        className={`px-1.5 py-0.2 rounded font-bold border ${
+                        className={`px-2.5 py-0.5 rounded-full font-medium ${
                           plainBrief.gameplan.stopLoss.mode === "EXTRA_ROOM"
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                            : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                            ? "bg-amber-500/10 text-amber-300"
+                            : "bg-emerald-500/10 text-[#34D399]"
                         }`}
                       >
-                        SL: {plainBrief.gameplan.stopLoss.mode === "EXTRA_ROOM" ? "EXTRA ROOM" : "AT WICK"}
+                        SL: {plainBrief.gameplan.stopLoss.mode === "EXTRA_ROOM" ? "Extra Room" : "At Wick"}
                       </span>
                     </div>
                   )}
                 </div>
-                <span className="flex items-center space-x-1 text-[11px] text-zinc-400">
+                <span className="flex items-center space-x-1 text-xs font-medium text-[#94A3B8]">
                   <span>{showGameplan ? "Minimize" : "Show"}</span>
                   {showGameplan ? (
                     <ChevronUp className="w-3.5 h-3.5" />
@@ -708,18 +746,18 @@ export function Dashboard() {
               </button>
 
               {showGameplan && (
-                <div className="p-3 border-t border-zinc-800/80 grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="px-5 pb-5 pt-1 grid grid-cols-1 md:grid-cols-3 gap-4">
                   {/* Box 1: Wait for Stop Hunt? */}
-                  <div className="rounded-lg bg-zinc-950/60 border border-zinc-800/80 p-3 space-y-1.5">
+                  <div className="rounded-xl bg-[#14161B] p-4 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                      <span className="text-xs font-medium text-[#94A3B8]">
                         Wait for Stop Hunt?
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                           plainBrief.gameplan.stopHunt.shouldWait
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                            : "bg-zinc-800 text-zinc-300 border-zinc-700"
+                            ? "bg-amber-500/10 text-amber-300"
+                            : "bg-white/[0.06] text-zinc-300"
                         }`}
                       >
                         {plainBrief.gameplan.stopHunt.badge}
@@ -731,16 +769,16 @@ export function Dashboard() {
                   </div>
 
                   {/* Box 2: Stop Loss Placement (At Wick vs Extra Room) */}
-                  <div className="rounded-lg bg-zinc-950/60 border border-zinc-800/80 p-3 space-y-1.5">
+                  <div className="rounded-xl bg-[#14161B] p-4 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                      <span className="text-xs font-medium text-[#94A3B8]">
                         Stop Loss Placement
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                           plainBrief.gameplan.stopLoss.mode === "EXTRA_ROOM"
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                            : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                            ? "bg-amber-500/10 text-amber-300"
+                            : "bg-emerald-500/10 text-[#34D399]"
                         }`}
                       >
                         {plainBrief.gameplan.stopLoss.badge}
@@ -752,22 +790,22 @@ export function Dashboard() {
                   </div>
 
                   {/* Box 3: Key Futures Day-Trading Reminders */}
-                  <div className="rounded-lg bg-zinc-950/60 border border-zinc-800/80 p-3 space-y-1.5">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 block">
+                  <div className="rounded-xl bg-[#14161B] p-4 space-y-2">
+                    <span className="text-xs font-medium text-[#94A3B8] block">
                       Key Futures Notes ({plainBrief.gameplan.sessionLabel})
                     </span>
-                    <ul className="space-y-1 text-xs">
+                    <ul className="space-y-1.5 text-xs">
                       {plainBrief.gameplan.keyTips.map((tip, i) => (
                         <li key={i} className="flex items-start space-x-1.5 leading-snug">
                           <span
-                            className={`font-mono text-[10px] font-bold shrink-0 mt-0.5 ${
+                            className={`text-xs font-medium shrink-0 ${
                               tip.tone === "emerald"
-                                ? "text-emerald-400"
+                                ? "text-[#34D399]"
                                 : tip.tone === "amber"
-                                ? "text-amber-400"
+                                ? "text-amber-300"
                                 : tip.tone === "rose"
-                                ? "text-rose-400"
-                                : "text-zinc-400"
+                                ? "text-[#FB7185]"
+                                : "text-[#94A3B8]"
                             }`}
                           >
                             • {tip.label}:
@@ -782,7 +820,7 @@ export function Dashboard() {
             </div>
 
             {/* 2. WORKSPACE: CHART (LEFT) + BOUNCE & TARGET AREAS (RIGHT) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Chart */}
               <div className="lg:col-span-8 2xl:col-span-9 min-w-0">
                 <MinBookChart
@@ -802,16 +840,16 @@ export function Dashboard() {
               {/* Right Panel: Bounce Areas + Target Areas */}
               <div className="lg:col-span-4 2xl:col-span-3 min-w-0">
                 <Tabs defaultValue="zones" className="w-full">
-                  <TabsList className="w-full grid grid-cols-2 bg-zinc-900 border border-zinc-800 p-0.5 rounded-lg mb-2.5">
+                  <TabsList className="w-full grid grid-cols-2 bg-[#191B20] p-1 rounded-xl mb-3">
                     <TabsTrigger
                       value="zones"
-                      className="text-xs font-mono font-medium py-1.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100 transition-colors"
+                      className="text-xs font-medium py-1.5 rounded-lg data-[state=active]:bg-[#272A33] data-[state=active]:text-zinc-100 text-[#94A3B8] transition-colors"
                     >
                       Bounce &amp; Targets
                     </TabsTrigger>
                     <TabsTrigger
                       value="levels"
-                      className="text-xs font-mono font-medium py-1.5 data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100 transition-colors"
+                      className="text-xs font-medium py-1.5 rounded-lg data-[state=active]:bg-[#272A33] data-[state=active]:text-zinc-100 text-[#94A3B8] transition-colors"
                     >
                       All Levels
                     </TabsTrigger>
@@ -820,23 +858,23 @@ export function Dashboard() {
                   {/* Tab 1: Areas To Target (Top) & Areas It Could Bounce From (Bottom) */}
                   <TabsContent
                     value="zones"
-                    className="mt-0 space-y-3 focus-visible:outline-none"
+                    className="mt-0 space-y-4 focus-visible:outline-none"
                   >
                     {/* Section A: Areas To Target */}
-                    <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden">
-                      <div className="px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between">
-                        <span className="text-xs font-mono font-semibold text-zinc-200 uppercase tracking-wider flex items-center space-x-1.5">
-                          <Target className="w-3.5 h-3.5 text-amber-400" />
+                    <div className="rounded-xl bg-[#191B20] overflow-hidden">
+                      <div className="px-4 py-3 flex items-center justify-between">
+                        <span className="text-[13px] font-medium text-[#94A3B8] flex items-center space-x-1.5">
+                          <Target className="w-3.5 h-3.5 text-amber-300" />
                           <span>Areas To Target</span>
                         </span>
-                        <span className="text-[11px] font-mono text-zinc-500">
+                        <span className="text-[11px] text-[#94A3B8]/80">
                           Click to show on chart
                         </span>
                       </div>
 
-                      <div className="divide-y divide-zinc-800/60">
+                      <div className="px-2 pb-2 space-y-1">
                         {plainBrief.targetAreas.length === 0 ? (
-                          <div className="p-4 text-xs text-zinc-500 font-mono">
+                          <div className="p-4 text-xs text-[#94A3B8]">
                             No target magnets computed.
                           </div>
                         ) : (
@@ -847,8 +885,8 @@ export function Dashboard() {
                               <div
                                 key={area.id}
                                 onClick={() => handleSelectArea(area)}
-                                className={`p-3 cursor-pointer transition-colors group ${
-                                  isFocused ? "bg-zinc-800/80" : "hover:bg-zinc-800/40"
+                                className={`px-3 py-2.5 rounded-lg cursor-pointer transition-colors group ${
+                                  isFocused ? "bg-[#202329]" : "hover:bg-[#202329]/80"
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
@@ -856,18 +894,18 @@ export function Dashboard() {
                                     <span className="text-xs font-semibold text-zinc-100 truncate">
                                       {area.name}
                                     </span>
-                                    <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700 shrink-0">
-                                      {area.directionTag === "UPSIDE TARGET" ? "UP" : "DOWN"}
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/[0.06] text-[#94A3B8] shrink-0">
+                                      {area.directionTag === "UPSIDE TARGET" ? "Up" : "Down"}
                                     </span>
                                   </div>
 
                                   <div className="flex items-center space-x-2 font-mono tabular-nums shrink-0">
-                                    <span className="text-xs font-bold text-zinc-100">
+                                    <span className="text-xs font-semibold text-zinc-100">
                                       {area.price.toFixed(2)}
                                     </span>
                                     <span
                                       className={`text-[11px] ${
-                                        area.distancePts >= 0 ? "text-emerald-400" : "text-rose-400"
+                                        area.distancePts >= 0 ? "text-[#34D399]" : "text-[#FB7185]"
                                       }`}
                                     >
                                       {area.distancePts >= 0 ? "+" : ""}
@@ -875,18 +913,18 @@ export function Dashboard() {
                                     </span>
                                     <button
                                       onClick={(e) => handleCopyPrice(e, area.id, area.price)}
-                                      className="p-1.5 text-zinc-400 hover:text-zinc-200 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 transition-opacity"
+                                      className="p-1 text-[#94A3B8] hover:text-zinc-100 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 transition-opacity"
                                       title="Copy price"
                                     >
                                       {isCopied ? (
-                                        <Check className="w-3 h-3 text-emerald-400" />
+                                        <Check className="w-3 h-3 text-[#34D399]" />
                                       ) : (
                                         <Copy className="w-3 h-3" />
                                       )}
                                     </button>
                                   </div>
                                 </div>
-                                <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
+                                <p className="text-xs text-[#94A3B8] mt-1 leading-snug">
                                   {area.reason}
                                 </p>
                               </div>
@@ -897,20 +935,20 @@ export function Dashboard() {
                     </div>
 
                     {/* Section B: Areas It Could Bounce From */}
-                    <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden">
-                      <div className="px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between">
-                        <span className="text-xs font-mono font-semibold text-emerald-400 uppercase tracking-wider flex items-center space-x-1.5">
+                    <div className="rounded-xl bg-[#191B20] overflow-hidden">
+                      <div className="px-4 py-3 flex items-center justify-between">
+                        <span className="text-[13px] font-medium text-[#34D399] flex items-center space-x-1.5">
                           <ArrowUpRight className="w-3.5 h-3.5" />
                           <span>Areas It Could Bounce From</span>
                         </span>
-                        <span className="text-[11px] font-mono text-zinc-500">
+                        <span className="text-[11px] text-[#94A3B8]/80">
                           Click to show on chart
                         </span>
                       </div>
 
-                      <div className="divide-y divide-zinc-800/60">
+                      <div className="px-2 pb-2 space-y-1">
                         {plainBrief.bounceAreas.length === 0 ? (
-                          <div className="p-4 text-xs text-zinc-500 font-mono">
+                          <div className="p-4 text-xs text-[#94A3B8]">
                             No nearby bounce levels computed.
                           </div>
                         ) : (
@@ -921,8 +959,8 @@ export function Dashboard() {
                               <div
                                 key={area.id}
                                 onClick={() => handleSelectArea(area)}
-                                className={`p-3 cursor-pointer transition-colors group ${
-                                  isFocused ? "bg-zinc-800/80" : "hover:bg-zinc-800/40"
+                                className={`px-3 py-2.5 rounded-lg cursor-pointer transition-colors group ${
+                                  isFocused ? "bg-[#202329]" : "hover:bg-[#202329]/80"
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
@@ -931,10 +969,10 @@ export function Dashboard() {
                                       {area.name}
                                     </span>
                                     <span
-                                      className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold border shrink-0 ${
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
                                         area.strengthLabel === "HIGH"
-                                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                                          : "bg-zinc-800 text-zinc-300 border-zinc-700"
+                                          ? "bg-emerald-500/10 text-[#34D399]"
+                                          : "bg-white/[0.06] text-[#94A3B8]"
                                       }`}
                                     >
                                       {area.strengthLabel}
@@ -942,12 +980,12 @@ export function Dashboard() {
                                   </div>
 
                                   <div className="flex items-center space-x-2 font-mono tabular-nums shrink-0">
-                                    <span className="text-xs font-bold text-zinc-100">
+                                    <span className="text-xs font-semibold text-zinc-100">
                                       {area.price.toFixed(2)}
                                     </span>
                                     <span
                                       className={`text-[11px] ${
-                                        area.distancePts >= 0 ? "text-emerald-400" : "text-rose-400"
+                                        area.distancePts >= 0 ? "text-[#34D399]" : "text-[#FB7185]"
                                       }`}
                                     >
                                       {area.distancePts >= 0 ? "+" : ""}
@@ -955,18 +993,18 @@ export function Dashboard() {
                                     </span>
                                     <button
                                       onClick={(e) => handleCopyPrice(e, area.id, area.price)}
-                                      className="p-1.5 text-zinc-400 hover:text-zinc-200 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 transition-opacity"
+                                      className="p-1 text-[#94A3B8] hover:text-zinc-100 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 transition-opacity"
                                       title="Copy price"
                                     >
                                       {isCopied ? (
-                                        <Check className="w-3 h-3 text-emerald-400" />
+                                        <Check className="w-3 h-3 text-[#34D399]" />
                                       ) : (
                                         <Copy className="w-3 h-3" />
                                       )}
                                     </button>
                                   </div>
                                 </div>
-                                <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
+                                <p className="text-xs text-[#94A3B8] mt-1 leading-snug">
                                   {area.reason}
                                 </p>
                               </div>
@@ -991,22 +1029,22 @@ export function Dashboard() {
             </div>
 
             {/* Bottom Status Bar */}
-            <div className="px-3.5 py-2 rounded-lg bg-zinc-900/70 border border-zinc-800/80 text-[11px] font-mono text-zinc-400 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-4 py-2.5 rounded-xl bg-[#191B20] text-xs text-[#94A3B8] flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center space-x-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
                 <span>
-                  Feed: {activeBrief.dataSource.providerName} • Price:{" "}
-                  <strong className="text-zinc-100 tabular-nums font-semibold">
+                  Feed: {activeBrief.dataSource.providerName} · Price:{" "}
+                  <strong className="text-zinc-100 font-mono tabular-nums font-semibold">
                     {quote.price.toFixed(2)}
                   </strong>{" "}
-                  • {selectedReplayFrame ? "Replay Cutoff" : "Tick"}:{" "}
-                  <span className="text-zinc-300 tabular-nums">
+                  · {selectedReplayFrame ? "Replay Cutoff" : "Tick"}:{" "}
+                  <span className="text-zinc-200 font-mono tabular-nums">
                     {formattedExchangeTime ? `${formattedExchangeTime} ${timezoneCode}` : "--:--:--"}
                   </span>
                 </span>
               </span>
-              <span className="text-zinc-500 tabular-nums">
-                Updated {secondsAgo}s ago • Next sync in {countdown}s
+              <span className="text-[#94A3B8] font-mono tabular-nums text-[11px]">
+                Updated {secondsAgo}s ago · Next sync in {countdown}s
               </span>
             </div>
           </>

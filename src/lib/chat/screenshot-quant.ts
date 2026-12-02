@@ -222,6 +222,14 @@ export interface ScalpVerdictResult extends ScreenshotQuantResult {
   };
   blockingMagnet: AnchoredLevelDistance | null;
   nextRedNewsLabel: string;
+  sweepTrapRisk: {
+    earlyPreSweepRisk: boolean;
+    stopAtLiquidityPool: boolean;
+    vulnerablePoolName: string | null;
+    vulnerablePoolPrice: number | null;
+    sweepSafeEntryHint: string | null;
+    sweepSafeStopHint: string | null;
+  };
 }
 
 function round2(n: number): number {
@@ -1352,6 +1360,96 @@ export function computeScalpVerdict(
         }`
       : `Wait for structural invalidation >= ${stopRange.recommendedPts.toFixed(1)} pts`;
 
+  // Pre-Sweep Early Entry & Stop-Inside-Liquidity-Pool Detector
+  // Skip when the setup is already a confirmed SWEEP_MSS_REVERSAL (sweep already printed).
+  const isPostSweepSetup = chartState.detectedSetupArchetype === "SWEEP_MSS_REVERSAL";
+  const entryAnchor = baseQuant.entryPrice ?? chartState.liveSpot;
+  const slAnchor = baseQuant.stopLossPrice;
+  const isSweepWindow =
+    sessionWindow === "NY_OPEN_0930_1000" ||
+    (currentMinuteET >= 8 * 60 + 30 && currentMinuteET < 9 * 60 + 30);
+
+  const isLiquidityPoolLevel = (lvl: AnchoredLevelDistance): boolean => {
+    const s = lvl.shortName.toLowerCase();
+    const r = lvl.role.toLowerCase();
+    return (
+      r.includes("liquidity") ||
+      s === "onl" ||
+      s === "onh" ||
+      s === "pdl" ||
+      s === "pdh" ||
+      s.includes("lon low") ||
+      s.includes("lon high") ||
+      s.includes("asia low") ||
+      s.includes("asia high") ||
+      s.includes("pre") ||
+      s.includes("swing") ||
+      s.includes("orl") ||
+      s.includes("orh")
+    );
+  };
+
+  let vulnerablePool: AnchoredLevelDistance | null = null;
+  let stopAtLiquidityPool = false;
+  let earlyPreSweepRisk = false;
+
+  if (!isPostSweepSetup && baseQuant.direction !== "NONE") {
+    const candidatePools = effectiveSnapshot.keyLevels
+      .map((l) => ({
+        shortName: l.shortName,
+        name: l.name,
+        price: l.price,
+        distanceFromScreenshotPts: round2(l.price - chartState.liveSpot),
+        role: l.role,
+        source: l.source,
+        timestamp: l.timestamp,
+        staleness: l.staleness,
+      }))
+      .filter((l) => isLiquidityPoolLevel(l))
+      .filter((l) =>
+        baseQuant.direction === "LONG"
+          ? l.price < entryAnchor - 2 && entryAnchor - l.price <= 95
+          : l.price > entryAnchor + 2 && l.price - entryAnchor <= 95
+      )
+      .sort((a, b) =>
+        baseQuant.direction === "LONG" ? b.price - a.price : a.price - b.price
+      );
+
+    if (candidatePools.length > 0) {
+      vulnerablePool = candidatePools[0];
+      if (slAnchor !== null) {
+        // Stop sits above/at/barely past the liquidity pool (within 18 pts past it = right inside typical 15-45pt sweep wick)
+        stopAtLiquidityPool =
+          baseQuant.direction === "LONG"
+            ? slAnchor >= vulnerablePool.price - 18
+            : slAnchor <= vulnerablePool.price + 18;
+      }
+      if (
+        isSweepWindow &&
+        (baseQuant.setupState === "MARKET_ENTRY_NOW" ||
+          baseQuant.setupState === "OPEN_POSITION" ||
+          stopAtLiquidityPool)
+      ) {
+        earlyPreSweepRisk = true;
+      }
+    }
+  }
+
+  const sweepClearBuffer = Math.max(20, Math.round(atr5mDiurnal * 1.1));
+  const sweepSafeEntryHint =
+    vulnerablePool && (earlyPreSweepRisk || stopAtLiquidityPool)
+      ? baseQuant.direction === "LONG"
+        ? `Wait for price to sweep below ${vulnerablePool.shortName} (${vulnerablePool.price.toFixed(2)}) and reclaim on 1m before entering — avoid buying early at ${entryAnchor.toFixed(2)} in front of the stop run.`
+        : `Wait for price to sweep above ${vulnerablePool.shortName} (${vulnerablePool.price.toFixed(2)}) and reject back below on 1m before entering — avoid shorting early at ${entryAnchor.toFixed(2)} in front of the stop run.`
+      : null;
+
+  const sweepSafeStopHint =
+    vulnerablePool && (earlyPreSweepRisk || stopAtLiquidityPool)
+      ? baseQuant.direction === "LONG"
+        ? `Never park a stop above/right at ${vulnerablePool.shortName} (${vulnerablePool.price.toFixed(2)}). Either enter after the sweep with SL 3–6 pts below the sweep wick, or clear ${vulnerablePool.shortName} by >= ${sweepClearBuffer} pts (~${(vulnerablePool.price - sweepClearBuffer).toFixed(2)}) with reduced MNQ size.`
+        : `Never park a stop below/right at ${vulnerablePool.shortName} (${vulnerablePool.price.toFixed(2)}). Either enter after the sweep with SL 3–6 pts above the sweep wick, or clear ${vulnerablePool.shortName} by >= ${sweepClearBuffer} pts (~${(vulnerablePool.price + sweepClearBuffer).toFixed(2)}) with reduced MNQ size.`
+      : null;
+
   let verdictAction: ScalpVerdictResult["verdictAction"] = "GO";
   if (
     baseQuant.newsShouldVetoTrade ||
@@ -1362,7 +1460,8 @@ export function computeScalpVerdict(
   } else if (
     baseQuant.layer1RiskMultiplier === 0.5 ||
     limitSetupVerdict === "STRETCHED_LOW_FILL_ODDS" ||
-    stopStatus === "TOO_TIGHT"
+    stopStatus === "TOO_TIGHT" ||
+    stopAtLiquidityPool
   ) {
     verdictAction = "HALF-SIZE";
   }
@@ -1376,6 +1475,15 @@ export function computeScalpVerdict(
       : "None imminent";
 
   const warnings = [...baseQuant.warnings];
+  if (stopAtLiquidityPool && vulnerablePool && slAnchor !== null) {
+    warnings.unshift(
+      `STOP INSIDE SWEEP ZONE: Your stop (${slAnchor.toFixed(2)}) sits right in front of/near ${vulnerablePool.shortName} (${vulnerablePool.price.toFixed(2)}). A routine 15–40 pt liquidity sweep can wick you out before your target hits.`
+    );
+  } else if (earlyPreSweepRisk && vulnerablePool) {
+    warnings.unshift(
+      `EARLY PRE-SWEEP ENTRY RISK: Entering at ${entryAnchor.toFixed(2)} ahead of unswept ${vulnerablePool.shortName} (${vulnerablePool.price.toFixed(2)}) puts you inside the 09:30–09:42 ET opening stop run. Let it sweep + reclaim on 1m first.`
+    );
+  }
   if (isStaleBackendFeed) {
     warnings.unshift(
       `STALE BACKEND FEED (${feedLagSeconds}s > 90s): 1m openingFlow/footprint suppressed; anchored strictly to screenshot liveSpot ${chartState.liveSpot.toFixed(2)}.`
@@ -1439,6 +1547,14 @@ export function computeScalpVerdict(
     },
     blockingMagnet,
     nextRedNewsLabel,
+    sweepTrapRisk: {
+      earlyPreSweepRisk,
+      stopAtLiquidityPool,
+      vulnerablePoolName: vulnerablePool?.shortName ?? null,
+      vulnerablePoolPrice: vulnerablePool?.price ?? null,
+      sweepSafeEntryHint,
+      sweepSafeStopHint,
+    },
     warnings,
   };
 }

@@ -188,6 +188,7 @@ Classify detectedSetupArchetype into: SWEEP_MSS_REVERSAL, RETRACE_CONTINUATION, 
 Classify orderState into: OPEN_POSITION, PENDING_LIMIT_ORDER, MARKET_ENTRY_NOW, or ANALYSIS_ONLY.
 Classify newsImpact: RED_HIGH only for CPI/NFP/FOMC/PCE/PPI/GDP/Retail Sales/ISM; ORANGE_MEDIUM/YELLOW_LOW for housing/PMI/New Home Sales.
 Also populate:
+- visibleKeyLevels: include any drawn lines/zones AND the nearest visible pre-market or session swing highs/lows (e.g., "Pre-Mkt Low", "Pre-Mkt High", "Session Low", "Session High") with their exact price so stop-sweep checks can detect stops parked above/below unswept swings.
 - visualSummary: 1-2 plain-English sentences describing what the chart visibly shows (trend vs chop/consolidation, key swings, any drawn zones/lines, or open/pending order).
 - stratPatternRead: plain-English Strat candle read visible on the chart (e.g. "Inside bar coil after push up", "2D-1-2U bullish reversal", "Range-bound overlapping candles").
 - priceLocation: TRENDING_UP, TRENDING_DOWN, RANGE_BOUND, AT_SUPPORT, AT_RESISTANCE, or UNKNOWN.`,
@@ -452,6 +453,12 @@ function buildPlainWarningsList(
 ): string[] {
   const items: string[] = [];
 
+  if (verdict.sweepTrapRisk?.stopAtLiquidityPool && verdict.sweepTrapRisk.sweepSafeStopHint) {
+    items.push(`**Stop inside sweep zone:** ${verdict.sweepTrapRisk.sweepSafeStopHint}`);
+  } else if (verdict.sweepTrapRisk?.earlyPreSweepRisk && verdict.sweepTrapRisk.sweepSafeEntryHint) {
+    items.push(`**Early pre-sweep entry risk:** ${verdict.sweepTrapRisk.sweepSafeEntryHint}`);
+  }
+
   if (verdict.isStaleBackendFeed || Math.abs(verdict.feedDeltaPts) >= 5) {
     const dir = verdict.feedDeltaPts >= 0 ? "ahead of" : "below";
     items.push(
@@ -489,7 +496,7 @@ function buildPlainWarningsList(
 
   if (verdict.sessionWindow === "NY_OPEN_0930_1000") {
     items.push(
-      `**NY Open volatility:** Inside the \`09:30–10:00 ET\` opening window, the first few minutes frequently sweep overnight highs/lows before choosing the real direction.`
+      `**NY Open sweep window (09:30–09:42 ET):** Price frequently flushes through pre-market/overnight highs or lows during the first 10–12 minutes before reversing toward the real target.`
     );
   }
 
@@ -613,7 +620,9 @@ export function buildChartBreakdownDeterministic(
 
   const gameplanBullets: string[] = [
     `- **Entry & Patience:** ${
-      verdict.setupState === "PENDING_LIMIT_ORDER"
+      verdict.sweepTrapRisk?.sweepSafeEntryHint
+        ? verdict.sweepTrapRisk.sweepSafeEntryHint
+        : verdict.setupState === "PENDING_LIMIT_ORDER"
         ? `Let your limit come to you — don't chase at market (\`${spotDisplay}\`).`
         : verdict.liveBiasAtScreenshot.direction === "NEUTRAL"
         ? "Stay patient and avoid trading the middle of the range. Wait for a sweep & reclaim of support/resistance or a clear 15m/5m break."
@@ -623,7 +632,11 @@ export function buildChartBreakdownDeterministic(
               : "nearest support/VWAP"
           } rather than chasing.`
     }`,
-    `- **Stop / Invalidation:** Give the trade ~\`${slPts.toFixed(1)} pts\` of room (\`-$${mnqRisk}\` per MNQ / \`-$${nqRisk}\` per NQ), which matches current 5-minute volatility (\`${verdict.volatilityScaledStop.minPts.toFixed(0)}–${verdict.volatilityScaledStop.maxPts.toFixed(0)} pts\` normal swing).`,
+    `- **Stop / Invalidation:** ${
+      verdict.sweepTrapRisk?.sweepSafeStopHint
+        ? verdict.sweepTrapRisk.sweepSafeStopHint
+        : `Give the trade ~\`${slPts.toFixed(1)} pts\` of room (\`-$${mnqRisk}\` per MNQ / \`-$${nqRisk}\` per NQ), which matches current 5-minute volatility (\`${verdict.volatilityScaledStop.minPts.toFixed(0)}–${verdict.volatilityScaledStop.maxPts.toFixed(0)} pts\` normal swing).`
+    }`,
     `- **Targets & Management:** ${verdict.tradeManagement.tpRationale} ${verdict.tradeManagement.breakevenCondition}`,
   ];
 
@@ -718,6 +731,7 @@ export function renderScalperCardStream(params: {
 - **Nearest Levels Above Spot:** ${aboveStr}
 - **Nearest Levels Below Spot:** ${belowStr}
 - **Blocking Magnet Ahead:** ${params.verdict.blockingMagnet ? `${params.verdict.blockingMagnet.shortName} at ${params.verdict.blockingMagnet.price.toFixed(2)} (${Math.abs(params.verdict.blockingMagnet.distanceFromScreenshotPts).toFixed(1)} pts away)` : "None"}
+- **Pre-Sweep & Stop Trap Check:** ${params.verdict.sweepTrapRisk?.stopAtLiquidityPool || params.verdict.sweepTrapRisk?.earlyPreSweepRisk ? `${params.verdict.sweepTrapRisk.sweepSafeEntryHint || ""} ${params.verdict.sweepTrapRisk.sweepSafeStopHint || ""}`.trim() : "Clear — stop is not parked inside an unswept liquidity pool."}
 - **Stop & Dollar Risk:** Recommended stop room ~${slPts.toFixed(1)} pts (~$${Math.round(slPts * 2)}/MNQ, ~$${Math.round(slPts * 20)}/NQ) | Normal 5m noise window: ${params.verdict.volatilityScaledStop.minPts.toFixed(1)}–${params.verdict.volatilityScaledStop.maxPts.toFixed(1)} pts (${params.verdict.volatilityScaledStop.status})
 - **Management & Exit (${params.verdict.accountDrawdownMode}):** ${params.verdict.tradeManagement.tpRationale} | Break-even: ${params.verdict.tradeManagement.breakevenCondition}
 - **Next Red News:** ${params.verdict.nextRedNewsLabel}

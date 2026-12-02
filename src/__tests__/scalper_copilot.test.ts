@@ -676,5 +676,73 @@ describe("Scalper Co-Pilot Verification Gate", () => {
       expect(resolved?.data).toBeInstanceOf(Uint8Array);
       expect(resolved?.data.byteLength).toBeGreaterThan(0);
     });
+
+    it("detects early 09:30 pre-sweep entries and stops parked inside unswept liquidity pools", () => {
+      // Mirrors Dec 1 / Dec 2 1m trades: Long 27,246 at 09:30 ET, SL 27,182.50 parked right at Pre-Mkt Low / ONL 27,185, TP 27,438.50
+      const snap = makeSnapshot({
+        quote: { ...makeSnapshot().quote, price: 27246.0 },
+        keyLevels: [
+          {
+            name: "Overnight Low",
+            shortName: "ONL",
+            price: 27185.0,
+            distancePoints: -61.0,
+            role: "LIQUIDITY POOL",
+            timeframe: "GLOBEX",
+            source: "Yahoo Finance",
+            timestamp: new Date().toISOString(),
+            staleness: "DELAYED",
+          },
+          {
+            name: "Prior Day High",
+            shortName: "PDH",
+            price: 27445.0,
+            distancePoints: 199.0,
+            role: "LIQUIDITY POOL",
+            timeframe: "DAILY",
+            source: "Yahoo Finance",
+            timestamp: new Date().toISOString(),
+            staleness: "DELAYED",
+          },
+        ],
+      });
+
+      const earlyChartState: ExtractedChartState = {
+        instrument: "MNQ",
+        liveSpot: 27246.0,
+        timeframe: "1m",
+        orderState: "MARKET_ENTRY_NOW",
+        direction: "LONG",
+        entryPx: 27246.0,
+        entryZoneLow: null,
+        entryZoneHigh: null,
+        stopPx: 27182.5,
+        tp1Px: 27438.5,
+        tp2Px: null,
+        contracts: 1,
+        detectedSetupArchetype: "RETRACE_CONTINUATION",
+        visibleKeyLevels: [{ label: "Pre-Mkt Low", price: 27185.0 }],
+      };
+
+      const verdict = computeScalpVerdict(earlyChartState, snap, {
+        accountDrawdownMode: "INTRADAY_UNREALIZED",
+        currentMinuteET: 9 * 60 + 31,
+      });
+
+      expect(verdict.sweepTrapRisk.stopAtLiquidityPool).toBe(true);
+      expect(verdict.sweepTrapRisk.earlyPreSweepRisk).toBe(true);
+      expect(verdict.sweepTrapRisk.vulnerablePoolPrice).toBe(27185.0);
+      expect(verdict.verdictAction).toBe("HALF-SIZE");
+      expect(verdict.warnings[0]).toContain("STOP INSIDE SWEEP ZONE");
+
+      const journalCtx = computeJournalQueryFromTrades([], {
+        setupArchetype: "RETRACE_CONTINUATION",
+        gexRegime: "NEGATIVE_GAMMA",
+        sessionWindow: "NY_OPEN_0930_1000",
+      });
+      const rendered = renderScalperCardDeterministic(verdict, journalCtx, "LIVE_SCALP", earlyChartState);
+      expect(rendered.text).toContain("Stop inside sweep zone");
+      expect(rendered.text).toContain("27185.00");
+    });
   });
 });

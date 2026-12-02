@@ -682,27 +682,56 @@ export function buildPlainEnglishBrief(
   const nearestSweep = sweepCandidates[0] || { label: `Overnight High (${metrics.onh.toFixed(1)})`, price: metrics.onh };
   const nearSweepZone = Math.abs(nearestSweep.price - spot) <= Math.max(35, atr15 * 1.5);
 
+  const isOpeningBellWindow =
+    activeSession === "NY_PREMARKET" ||
+    (etTotalMins >= 9 * 60 + 30 && etTotalMins <= 9 * 60 + 42);
+
+  // Identify any unswept pool on the stop-side of the bias (where early entries get wicked out!)
+  const stopSidePool = (() => {
+    const rawPools: Array<{ label: string; price: number }> = [];
+    if (direction === "BULLISH") {
+      if (metrics.onl > 0) rawPools.push({ label: `ONL (${metrics.onl.toFixed(1)})`, price: metrics.onl });
+      if (metrics.londonLow && metrics.londonLow > 0) rawPools.push({ label: `Lon Low (${metrics.londonLow.toFixed(1)})`, price: metrics.londonLow });
+      if (metrics.asiaLow && metrics.asiaLow > 0) rawPools.push({ label: `Asia Low (${metrics.asiaLow.toFixed(1)})`, price: metrics.asiaLow });
+      return rawPools
+        .filter((p) => p.price < spot && spot - p.price <= Math.max(85, atr15 * 2.5))
+        .sort((a, b) => b.price - a.price)[0] ?? null;
+    }
+    if (direction === "BEARISH") {
+      if (metrics.onh > 0) rawPools.push({ label: `ONH (${metrics.onh.toFixed(1)})`, price: metrics.onh });
+      if (metrics.londonHigh && metrics.londonHigh > 0) rawPools.push({ label: `Lon High (${metrics.londonHigh.toFixed(1)})`, price: metrics.londonHigh });
+      if (metrics.asiaHigh && metrics.asiaHigh > 0) rawPools.push({ label: `Asia High (${metrics.asiaHigh.toFixed(1)})`, price: metrics.asiaHigh });
+      return rawPools
+        .filter((p) => p.price > spot && p.price - spot <= Math.max(85, atr15 * 2.5))
+        .sort((a, b) => a.price - b.price)[0] ?? null;
+    }
+    return null;
+  })();
+
   const isVolatileSurface = Boolean(vol?.isNegativeVrp || (vol && vol.termRatio > 1.0) || (vol && vol.vvix >= 110));
   const stopHuntHigh = Boolean(
     plan.trader5Answers?.stopHuntProbability?.includes("HIGH") ||
       layer1?.reversalVetoActive ||
       isVolatileSurface ||
       nearSweepZone ||
-      smtHasDiv
+      smtHasDiv ||
+      (isOpeningBellWindow && stopSidePool !== null)
   );
-
-  const isOpeningBellWindow = activeSession === "NY_PREMARKET" || (etTotalMins >= 9 * 60 + 30 && etTotalMins <= 9 * 60 + 33);
 
   const buildStopHuntDetail = (): string => {
     if (stopHuntHigh) {
       if (smtHasDiv) {
-        return `NQ/ES divergence active. Wait for price to sweep ${nearestSweep.label} and snap back before entering.`;
+        return `NQ/ES divergence active. Wait for price to sweep ${nearestSweep.label} and reclaim/reject on 1m before entering.`;
       }
       if (isOpeningBellWindow) {
-        return `Price is near ${nearestSweep.label}${isVolatileSurface ? " in elevated volatility" : ""}. Let the 09:30–09:33 ET opening sweep poke and reject first — don't buy/sell the first spike.`;
+        if (stopSidePool) {
+          const poolDist = Math.abs(spot - stopSidePool.price).toFixed(0);
+          return `09:30–09:42 ET Sweep Window: Unswept ${stopSidePool.label} sits ${poolDist} pts behind spot. Do NOT enter early at ${spot.toFixed(0)} — wait for the opening flush through ${stopSidePool.label} + a 1m reclaim close first.`;
+        }
+        return `Price is near ${nearestSweep.label}${isVolatileSurface ? " in elevated volatility" : ""}. Let the 09:30–09:42 ET opening sweep poke and reclaim on 1m first — don't enter mid-range ahead of the stop run.`;
       }
       if (activeSession === "ASIA") {
-        return `Asia session: price is near ${nearestSweep.label}. Wait for a clear sweep and 5m–15m reclaim/rejection before entering — Globex moves slower with thinner books.`;
+        return `Asia session: price is near ${nearestSweep.label}. Wait for a clear sweep and 1m/5m reclaim/rejection before entering — Globex moves slower with thinner books.`;
       }
       if (activeSession === "LONDON") {
         return `London session: price is near ${nearestSweep.label}. Wait for the European sweep and snap-back inside range rather than chasing the initial spike.`;
@@ -711,11 +740,11 @@ export function buildPlainEnglishBrief(
         return `Market is currently paused (${sessionInfo.activeSessionLabel}). Watch ${nearestSweep.label} as the first key sweep zone when trading resumes.`;
       }
       const sessionDisplay = activeSession === "NY_PM" ? "NY PM" : activeSession === "NY_LUNCH" ? "NY Lunch" : "NY AM";
-      return `${sessionDisplay}: price is near ${nearestSweep.label}${isVolatileSurface ? " in elevated volatility" : ""}. Let price sweep that level and print a 1m MSS reclaim/reject before entering — don't chase spikes.`;
+      return `${sessionDisplay}: price is near ${nearestSweep.label}${isVolatileSurface ? " in elevated volatility" : ""}. Let price sweep that level and print a 1m MSS reclaim/reject before entering — don't enter early in front of the sweep.`;
     }
 
     if (isOpeningBellWindow) {
-      return "No extreme sweep trap right now, but skip the opening 3 minutes (09:30–09:33 ET) and enter on a clean pullback to VWAP or midpoint.";
+      return "Wait out the 09:30–09:42 ET opening sweep window — let pre-market/overnight stops get tested first, then enter on a 1m reclaim or VWAP pullback.";
     }
     if (activeSession === "CME_BREAK" || activeSession === "WEEKEND") {
       return `Market is between sessions (${sessionInfo.activeSessionCountdown}). Wait for live open and look for clean pullbacks to VWAP or key levels below.`;
@@ -738,19 +767,26 @@ export function buildPlainEnglishBrief(
   const ltf = brief.ltfTradeCard ?? plan.ltfTradeCard;
   const atr1mNote = ltf?.atr1mPts ? `1m ATR ~${ltf.atr1mPts.toFixed(1)} pts` : `15m ATR ~${atr15.toFixed(0)} pts`;
   const needsExtraSlRoom = Boolean(
-    isVolatileSurface || gex?.netGammaRegime === "NEGATIVE_GAMMA" || atr15 >= 32
+    isVolatileSurface || gex?.netGammaRegime === "NEGATIVE_GAMMA" || atr15 >= 32 || (isOpeningBellWindow && stopSidePool !== null)
   );
-  const stopLoss: FuturesGameplan["stopLoss"] = needsExtraSlRoom
-    ? {
-        mode: "EXTRA_ROOM",
-        badge: "GIVE EXTRA ROOM (+5–8 pts past wick)",
-        detail: `${atr1mNote}${vol?.isNegativeVrp ? ", realized vol > implied" : ""}. Place your 1m structural stop 5–8 pts beyond the sweep/swing wick so normal noise doesn't tag you.`
-      }
-    : {
-        mode: "AT_WICK",
-        badge: "AT THE WICK (+2–3 pts buffer)",
-        detail: `Volatility is normal (${atr1mNote}${gex?.netGammaRegime === "POSITIVE_GAMMA" ? ", +GEX dampening" : ""}). Putting your 1m stop 2–3 pts beyond the sweep/swing wick is enough.`
-      };
+  const stopLoss: FuturesGameplan["stopLoss"] =
+    stopSidePool && isOpeningBellWindow
+      ? {
+          mode: "EXTRA_ROOM",
+          badge: "WAIT FOR SWEEP OR CLEAR POOL",
+          detail: `Unswept ${stopSidePool.label} sits ${Math.abs(spot - stopSidePool.price).toFixed(0)} pts away. A stop above/at ${stopSidePool.price.toFixed(1)} gets wicked out — wait for the sweep + 1m reclaim, then stop 3–6 pts past the sweep wick.`
+        }
+      : needsExtraSlRoom
+      ? {
+          mode: "EXTRA_ROOM",
+          badge: "GIVE EXTRA ROOM (+5–8 pts past wick)",
+          detail: `${atr1mNote}${vol?.isNegativeVrp ? ", realized vol > implied" : ""}. Place your 1m stop 5–8 pts beyond the sweep wick — never park stops inside an unswept session low/high.`
+        }
+      : {
+          mode: "AT_WICK",
+          badge: "AT THE WICK (+2–3 pts buffer)",
+          detail: `Volatility is normal (${atr1mNote}${gex?.netGammaRegime === "POSITIVE_GAMMA" ? ", +GEX dampening" : ""}). Wait for the sweep first, then put your 1m stop 2–3 pts beyond the sweep wick.`
+        };
 
   const sessionNoteText = (() => {
     switch (activeSession) {
@@ -1068,7 +1104,9 @@ export function buildPlainEnglishBrief(
     if (ltf) {
       const m5Summary =
         ltf.status === "OBSERVATION_LOCK"
-          ? `09:30–09:33 opening lock active. Track 3m range [${fmtPrice(ltf.orl3m ?? metrics.onl)} – ${fmtPrice(ltf.orh3m ?? metrics.onh)}] before placing a 1m order.`
+          ? `09:30–09:33 opening lock active. Track 3m range [${fmtPrice(ltf.orl3m ?? metrics.onl)} – ${fmtPrice(ltf.orh3m ?? metrics.onh)}] and let any opening stop sweep finish through 09:42 ET before clicking.`
+          : stopSidePool && isOpeningBellWindow && ltf.archetype !== "SWEEP_MSS_REVERSAL"
+          ? `Avoid entering early at ${fmtPrice(spot)} — unswept ${stopSidePool.label} sits nearby. Wait for the opening sweep + 1m reclaim close first.`
           : ltf.antiChaseWarning
           ? `Extended from 1m pullback zone [${fmtPrice(ltf.entryZone.low)}–${fmtPrice(ltf.entryZone.high)}]. Wait for a limit fill rather than chasing (${flowTag}).`
           : ltf.status === "STAND_ASIDE"

@@ -979,3 +979,14 @@ All notable changes and architectural decisions are logged here.
   - `npx tsc --noEmit`: **0 errors**.
   - `npm test`: **20/20 test files, 157/157 tests passing**.
   - `npm run build`: **0 errors**.
+
+## [2026-12-02] - Opening Sweep Protection & Pre-Sweep Stop-Trap Guardrails (Dashboard + `/chat`)
+- **Opening Sweep Window & Gameplan Alignment ([plainEnglishBrief.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/plainEnglishBrief.ts), [playbook.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/playbook.ts)):**
+  - Extended active opening sweep watch from `09:30–09:33 ET` to `09:30–09:42 ET` (matching real `1m` NQ/MNQ stop-runs before reversal).
+  - Added `stopSidePool` detection in `buildPlainEnglishBrief` so when an unswept liquidity pool (`ONL`, `Lon Low`, `Asia Low`, or high-side equivalents) sits behind price during `08:30–09:42 ET`, Gameplan surfaces `WAIT FOR SWEEP OR CLEAR POOL` and warns explicitly against entering early at `09:30` mid-range or parking stops above/inside the sweep zone.
+- **`/chat` Pre-Sweep & Stop-Trap Grader ([screenshot-quant.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/chat/screenshot-quant.ts), [scalp-pipeline.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/chat/scalp-pipeline.ts)):**
+  - Added `sweepTrapRisk` (`stopAtLiquidityPool`, `earlyPreSweepRisk`, `sweepSafeEntryHint`, `sweepSafeStopHint`) to `computeScalpVerdict`, flagging stops parked above/at/barely past unswept liquidity pools (skipping confirmed `SWEEP_MSS_REVERSAL` post-sweep setups) and downgrading `verdictAction` to `HALF-SIZE`.
+  - Updated `extractChartState` to capture visible pre-market/session swing highs & lows into `visibleKeyLevels` and surfaced the sweep-trap warning in `renderScalperCardStream` and `buildChartBreakdownDeterministic`.
+- **Verification ([scalper_copilot.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/scalper_copilot.test.ts), [revamp_features.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/revamp_features.test.ts)):**
+  - Added tests mirroring early `09:30` entries with stops inside unswept pools and `09:30–09:42 ET` Gameplan sweep warnings.
+  - `npx tsc --noEmit`, `npm test`, and `npm run build` verified green before push.

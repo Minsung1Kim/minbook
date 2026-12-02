@@ -492,13 +492,13 @@ export function generateTacticalPlaybook(
     singleTradeDirective = `FINAL PRE-MARKET BRIEF — ${targetShortDay} 9:30 AM OPEN. Structure is locked. Wait for the 9:30 AM open drive to settle into ${Math.min(vwap, onMid).toFixed(1)} – ${Math.max(vwap, onMid).toFixed(1)}. Execute 1 trade on candle absorption. Hard stop at ${(Math.min(vwap, onMid) - 10).toFixed(1)}. Target ${onh.toFixed(1)}.`;
   } else if (cmePhase === "NY_OPEN_WINDOW") {
     if (archetype === "OPEN-TEST-DRIVE (HIGH RETRACE PROBABILITY)") {
-      singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Wait for the 9:30 AM open drive to stall and retrace into ${Math.min(vwap, onMid).toFixed(1)} – ${Math.max(vwap, onMid).toFixed(1)}. Execute 1 trade on candle absorption. Hard stop at ${(Math.min(vwap, onMid) - 10).toFixed(1)}. Target ${onh.toFixed(1)}. Window closes at 10:00 AM ET.`;
+      singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Do NOT enter early at 09:30 mid-range ahead of unswept overnight/London stops; wait for the 09:30–09:42 ET opening sweep into ${Math.min(vwap, onMid).toFixed(1)}–${Math.max(vwap, onMid).toFixed(1)} (or ONL/ONH) + 1m reclaim close before entering toward ${onh.toFixed(1)}.`;
     } else if (archetype === "OPEN-DRIVE (RUNAWAY / SHALLOW RETRACE ONLY)") {
-      singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Runaway momentum day. Do NOT wait for deep VWAP. Enter on a shallow 8–15 pt pullback after the 3-minute open candle, or stand aside if price is overextended.`;
+      singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Runaway momentum day. Let the initial 3m impulse finish, then enter on a shallow 8–15 pt pullback with stop past the sweep/swing wick.`;
     } else if (archetype === "OPEN-REVERSAL / INVENTORY FLUSH") {
-      singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Overnight longs are trapped. Do NOT buy the first dip. Allow price to flush to PDC (${pdc.toFixed(1)}) before considering any trade.`;
+      singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Overnight crowd is trapped. Do NOT buy the first dip at 09:30. Allow the 09:30–09:42 ET flush into PDC (${pdc.toFixed(1)}) / ONL (${onl.toFixed(1)}) to sweep stops and reclaim on 1m first.`;
     } else {
-      singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Chop pinch between PDC and VWAP. Do NOT burn today's 1 trade inside the noise. Require a clean 15-pt directional expansion before entering.`;
+      singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Chop pinch between PDC and VWAP. Let the 09:30–09:42 ET two-sided stop sweeps clear before taking a directional 1m setup.`;
     }
   } else if (cmePhase === "POST_WINDOW_RECAP") {
     if (sessionInfo.activeSession === "NY_LUNCH") {
@@ -522,7 +522,7 @@ export function generateTacticalPlaybook(
     },
     entryWindow: {
       timeWindow: "09:34 – 09:48 AM ET" as const,
-      rule: "THE 1-TRADE RETRACE WINDOW. Look for price to pull back into defined level with decreasing volume and wick absorption.",
+      rule: "SWEEP-THEN-RECLAIM WINDOW (09:34–09:42 ET peak stop-runs). Never park stops above unswept ONL/Pre-Mkt Low (or below ONH/Pre-Mkt High). Wait for the sweep + 1m reclaim close first.",
       zone: `${Math.min(vwap, onMid).toFixed(1)} — ${Math.max(vwap, onMid).toFixed(1)}`
     },
     managementPhase: {

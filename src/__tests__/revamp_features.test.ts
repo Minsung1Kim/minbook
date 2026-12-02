@@ -235,6 +235,25 @@ describe("Revamped MinBook Features & Audit Integrity", () => {
       expect(result.targetAreas.some((t) => t.price === 26350)).toBe(true);
       expect(result.targetAreas.every((t) => t.price > sampleBrief.quote.price)).toBe(true);
     });
+
+    it("warns against early pre-sweep entries and vulnerable stops during 09:30–09:42 ET", () => {
+      const openSweepTime = new Date("2026-11-24T09:35:00-05:00");
+      const openBrief: OpenBriefData = {
+        ...sampleBrief,
+        quote: { ...sampleBrief.quote, price: 26240 },
+        sessionMetrics: {
+          ...sampleBrief.sessionMetrics,
+          onl: 26185,
+          londonLow: 26190,
+          onMid: 26265,
+          sessionVwap: 26230
+        }
+      };
+      const out = buildPlainEnglishBrief(openBrief, openSweepTime);
+      expect(out.gameplan.stopHunt.shouldWait).toBe(true);
+      expect(out.gameplan.stopHunt.detail).toContain("09:30–09:42 ET");
+      expect(out.gameplan.stopLoss.badge).toContain("WAIT FOR SWEEP OR CLEAR POOL");
+    });
   });
 
   describe("3. Clean & True Audit Invariants", () => {

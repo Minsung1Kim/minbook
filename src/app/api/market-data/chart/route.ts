@@ -11,10 +11,15 @@ export async function GET(request: NextRequest) {
     const symbol = symbolParam.startsWith("MNQ") ? "MNQ" : "NQ";
     const intervalParam = (searchParams.get("interval") || "15m").toLowerCase();
     const interval = (
-      intervalParam === "5m" || intervalParam === "1h" || intervalParam === "4h"
+      intervalParam === "1m" ||
+      intervalParam === "3m" ||
+      intervalParam === "5m" ||
+      intervalParam === "15m" ||
+      intervalParam === "1h" ||
+      intervalParam === "4h"
         ? intervalParam
         : "15m"
-    ) as "5m" | "15m" | "1h" | "4h";
+    ) as "1m" | "3m" | "5m" | "15m" | "1h" | "4h";
     const refresh = searchParams.get("refresh") === "true";
 
     const provider = getMarketDataProvider();

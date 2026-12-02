@@ -40,6 +40,7 @@ export function generateTacticalPlaybook(
     factorWeights?: Record<string, number>;
     footprintBars?: CandleFootprintData[];
     intradayBars?: OHLCVBar[];
+    m1Bars?: OHLCVBar[];
     keyLevels?: KeyLevel[];
     propProfile?: PropProfile;
   }
@@ -500,7 +501,15 @@ export function generateTacticalPlaybook(
       singleTradeDirective = `EXECUTION WINDOW ACTIVE — ${targetShortDay} 9:30 AM OPEN. Chop pinch between PDC and VWAP. Do NOT burn today's 1 trade inside the noise. Require a clean 15-pt directional expansion before entering.`;
     }
   } else if (cmePhase === "POST_WINDOW_RECAP") {
-    singleTradeDirective = `${targetShortDay} 9:30 AM WINDOW COMPLETE — STAY FLAT / LOG TRADE. Today's execution window is closed. Do not take afternoon continuation trades. Review today's trade in the Empirical Journal (/journal) and prepare for tomorrow's session at the 6:00 PM ET Globex open.`;
+    if (sessionInfo.activeSession === "NY_LUNCH") {
+      singleTradeDirective = `NY LUNCH SESSION (12:00–13:30 ET) — REDUCED PACE. Volume thins out mid-day; prioritize 1m sweeps at outer session edges or VWAP extremes with tighter 1.0–1.5R scalp targets.`;
+    } else if (sessionInfo.activeSession === "NY_PM") {
+      singleTradeDirective = `NY AFTERNOON SESSION (13:30–16:00 ET) — ACTIVE 1M CONTINUATION. Watch Lunch High/Low sweeps, Session VWAP holds (${vwap.toFixed(1)}), and 1m MSS pullbacks into afternoon liquidity.`;
+    } else if (sessionInfo.activeSession === "POST_CLOSE") {
+      singleTradeDirective = `${targetShortDay} POST-CLOSE SETTLEMENT — THIN LIQUIDITY. RTH closed at 16:00 ET; keep size small or wait for the 18:00 ET Asia Globex open.`;
+    } else {
+      singleTradeDirective = `NY AM CONTINUATION (${targetShortDay}) — ACTIVE 1M EXECUTION. Opening bell window passed; trade 1m pullbacks to Session VWAP (${vwap.toFixed(1)}) or fresh 1m Sweep + MSS setups toward ${pdh.toFixed(1)} / ${pdl.toFixed(1)}.`;
+    }
   } else {
     singleTradeDirective = `MARKET CLOSED — PREPARING FOR ${targetFullDate} 9:30 AM OPEN. CME maintenance break / weekend closure in effect. Prepare for the 18:00 ET Globex open.`;
   }
@@ -524,17 +533,19 @@ export function generateTacticalPlaybook(
 
   // 11. 1-Minute Lower Timeframe Execution Card & Reachability Target Engine
   let ltfTradeCard: LTFTradeCard | undefined = undefined;
-  if (options?.intradayBars && options.intradayBars.length > 0) {
+  const activeM1Bars =
+    options?.m1Bars && options.m1Bars.length > 0 ? options.m1Bars : options?.intradayBars;
+  if (activeM1Bars && activeM1Bars.length > 0) {
     ltfTradeCard = evaluateLTFExecution({
-      m1Bars: options.intradayBars,
+      m1Bars: activeM1Bars,
       currentPrice,
       atrOpen15m: metrics.atrOpen15m || atr15,
       metrics,
       layer1,
       layer2,
-      keyLevels: options.keyLevels,
-      propProfile: options.propProfile,
-      events: options.economicEvents
+      keyLevels: options?.keyLevels,
+      propProfile: options?.propProfile,
+      events: options?.economicEvents
     });
   }
 

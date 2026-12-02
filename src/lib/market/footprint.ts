@@ -15,7 +15,7 @@ interface M1Cache {
   cachedAt: number;
 }
 const cached1mBySymbol = new Map<string, M1Cache>();
-const M1_CACHE_TTL_MS = 15 * 1000;
+const M1_CACHE_TTL_MS = 5 * 1000;
 
 /**
  * Computes Close Location Value (CLV) in [-1, +1]:
@@ -269,16 +269,32 @@ export function buildFootprintSummary(
   }
 
   // ---------------------------------------------------------------------------
-  // Automated Marker Detection
+  // Automated Marker Detection (session-regime aware baseline)
   // ---------------------------------------------------------------------------
+  const isRthTimestamp = (tsSec: number): boolean => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      hour: "numeric",
+      minute: "numeric",
+      hour12: false
+    }).formatToParts(new Date(tsSec * 1000));
+    const h = parseInt(parts.find((p) => p.type === "hour")?.value || "0", 10);
+    const m = parseInt(parts.find((p) => p.type === "minute")?.value || "0", 10);
+    const mins = h * 60 + m;
+    return mins >= 570 && mins < 960;
+  };
+
   for (let i = 0; i < footprintBars.length; i++) {
     const fBar = footprintBars[i];
     const parent = parentBars[i];
     if (!parent) continue;
 
-    // Rolling 20-bar average volume
+    // Compare RTH volume against RTH lookback bars when available (prevents 09:30 open false spikes vs Globex)
+    const curIsRth = isRthTimestamp(fBar.timeSec);
     const lookbackStart = Math.max(0, i - 20);
-    const lookbackBars = footprintBars.slice(lookbackStart, i);
+    const rawLookback = footprintBars.slice(lookbackStart, i);
+    const sameRegimeLookback = rawLookback.filter((b) => isRthTimestamp(b.timeSec) === curIsRth);
+    const lookbackBars = sameRegimeLookback.length >= 3 ? sameRegimeLookback : rawLookback;
     const avgVol20 =
       lookbackBars.length > 0
         ? lookbackBars.reduce((sum, b) => sum + b.totalVolume, 0) / lookbackBars.length
@@ -352,10 +368,27 @@ export function buildFootprintSummary(
     }
   }
 
+  // Compute trailing 5-bar 1m micro-flow delta bias directly from m1Bars
+  const recentM1 = m1Bars.slice(-5);
+  let m1DeltaLast5 = 0;
+  let m1VolLast5 = 0;
+  for (const b of recentM1) {
+    const clv = computeCLV(b.high, b.low, b.close, b.open);
+    const range = Math.max(0.25, b.high - b.low);
+    const vol = typeof b.volume === "number" && b.volume > 0 ? b.volume : Math.max(10, Math.round(range * 50));
+    m1DeltaLast5 += vol * clv;
+    m1VolLast5 += vol;
+  }
+  const m1Ratio5 = m1VolLast5 > 0 ? m1DeltaLast5 / m1VolLast5 : 0;
+  const m1FlowBias: FootprintSummary["m1FlowBias"] =
+    m1Ratio5 > 0.2 ? "BUYING_PRESSURE" : m1Ratio5 < -0.2 ? "SELLING_PRESSURE" : "BALANCED";
+
   return {
     bars: footprintBars,
     sessionCvd: runningSessionCvd,
     rthCvd: runningRthCvd,
+    m1DeltaLast5: Math.round(m1DeltaLast5),
+    m1FlowBias,
     disclaimer: "Free 1m-Derived Volume-Weighted Wick Rejection (Delayed — Not CME L2 Tick Flow)",
     hasNativeAggressorSide,
     lastUpdated: new Date().toISOString()

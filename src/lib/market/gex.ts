@@ -1,4 +1,6 @@
-import { GEXExposureData, GammaStrike } from "@/types/market";
+import { GEXExposureData, GammaStrike, OHLCVBar } from "@/types/market";
+import { parseDateStrToETEpochMs } from "./sessionClock";
+import { findTimeAlignedProxyPrice } from "./yahoo";
 import YahooFinance from "yahoo-finance2";
 
 const yf = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
@@ -71,7 +73,12 @@ interface StrikeAccumulator {
 export async function getMarketGEX(
   nqPrice: number,
   vxnIv: number = 24.0,
-  forceRefresh: boolean = false
+  forceRefresh: boolean = false,
+  syncContext?: {
+    nqTimestamp?: string | number;
+    priorSynchronousSettlementBasis?: number;
+    nqIntradayBars?: OHLCVBar[];
+  }
 ): Promise<GEXExposureData> {
   const now = Date.now();
   if (!forceRefresh && cachedGex && now - cachedGex.cachedAt < GEX_CACHE_TTL_MS) {
@@ -116,6 +123,9 @@ export async function getMarketGEX(
   try {
     const root = await yf.options("QQQ");
     const qqqSpot = root.quote?.regularMarketPrice || 650;
+    const qqqTimestamp = root.quote?.regularMarketTime
+      ? new Date(root.quote.regularMarketTime).toISOString()
+      : undefined;
     const expirationDates: Date[] = (root.expirationDates || []).slice(0, 3);
 
     if (expirationDates.length > 0) {
@@ -131,7 +141,30 @@ export async function getMarketGEX(
 
       const validChains = chains.filter((c) => c !== null);
       if (validChains.length > 0) {
-        const gexResult = processYahooChains(validChains, expirationDates, qqqSpot, nqPrice, defaultSigma);
+        let resolvedSyncBasis = syncContext?.priorSynchronousSettlementBasis;
+        if (
+          (!resolvedSyncBasis || resolvedSyncBasis <= 0) &&
+          qqqTimestamp &&
+          syncContext?.nqIntradayBars &&
+          syncContext.nqIntradayBars.length > 0 &&
+          qqqSpot > 0
+        ) {
+          const qqqMs = new Date(qqqTimestamp).getTime();
+          const alignedNq = findTimeAlignedProxyPrice(
+            syncContext.nqIntradayBars,
+            qqqMs,
+            12 * 3600 * 1000
+          );
+          if (alignedNq && alignedNq > 0) {
+            resolvedSyncBasis = alignedNq / qqqSpot;
+          }
+        }
+        const gexResult = processYahooChains(validChains, expirationDates, qqqSpot, nqPrice, defaultSigma, {
+          nqTimestamp: syncContext?.nqTimestamp,
+          underlyingTimestamp: qqqTimestamp,
+          priorSynchronousSettlementBasis: resolvedSyncBasis,
+          intradayBandPct: 0.022
+        });
         cachedGex = { data: gexResult, cachedAt: now };
         return gexResult;
       }
@@ -196,7 +229,79 @@ function processCboeOptions(
     }
   }
 
-  return finalizeGEXData(strikeMap, spot, nqPrice, totalCallGex, totalPutGex, zeroDteNetGex, source);
+  return finalizeGEXData(strikeMap, spot, nqPrice, totalCallGex, totalPutGex, zeroDteNetGex, source, {
+    intradayBandPct: 0.022
+  });
+}
+
+function sanitizeOptionIv(rawIv: number | undefined, defaultSigma: number): number {
+  if (typeof rawIv === "number" && Number.isFinite(rawIv) && rawIv >= 0.05 && rawIv <= 2.5) {
+    return rawIv;
+  }
+  return defaultSigma;
+}
+
+function resolveExpiryHorizon(expDateInput: Date | string, nowMs: number): {
+  daysToExpiry: number;
+  T: number;
+  intradayWeight: number;
+} {
+  const dt = new Date(expDateInput);
+  const dateStr = !isNaN(dt.getTime()) ? dt.toISOString().slice(0, 10) : "";
+  const closeMs = dateStr ? parseDateStrToETEpochMs(dateStr, 16, 0, 0) : dt.getTime();
+  const daysToExpiry = Math.max(0.08, (closeMs - nowMs) / (1000 * 60 * 60 * 24));
+  const T = Math.max(daysToExpiry / 365, 1 / 252);
+  // Intraday gamma decay weighting: emphasize 0DTE/1DTE active session positioning over multi-day OPEX tail hedges
+  const intradayWeight = 1 / (1 + 0.55 * daysToExpiry);
+  return { daysToExpiry, T, intradayWeight };
+}
+
+/**
+ * Solves for the spot price S* nearest to current underlyingSpot where TotalNetGEX(S*) crosses 0.
+ */
+function solveSpotGammaFlip(
+  legs: Array<{ strike: number; oi: number; iv: number; T: number; weight: number; isCall: boolean }>,
+  underlyingSpot: number
+): number | undefined {
+  if (legs.length === 0 || underlyingSpot <= 0) return undefined;
+
+  const evalNetGexAtSpot = (S: number): number => {
+    let total = 0;
+    for (const leg of legs) {
+      const g = computeBlackScholesGamma(S, leg.strike, leg.T, leg.iv);
+      total += leg.weight * computeStrikeGex(g, leg.oi, S, leg.isCall);
+    }
+    return total;
+  };
+
+  const minS = underlyingSpot * 0.92;
+  const maxS = underlyingSpot * 1.08;
+  const steps = 64;
+  const stepSize = (maxS - minS) / steps;
+
+  let prevS = minS;
+  let prevVal = evalNetGexAtSpot(prevS);
+  let bestFlip: number | undefined;
+  let bestDist = Infinity;
+
+  for (let i = 1; i <= steps; i++) {
+    const curS = minS + i * stepSize;
+    const curVal = evalNetGexAtSpot(curS);
+    if ((prevVal < 0 && curVal >= 0) || (prevVal > 0 && curVal <= 0)) {
+      const denom = curVal - prevVal;
+      const frac = denom !== 0 ? Math.abs(prevVal) / Math.abs(denom) : 0.5;
+      const crossS = prevS + frac * (curS - prevS);
+      const dist = Math.abs(crossS - underlyingSpot);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestFlip = crossS;
+      }
+    }
+    prevS = curS;
+    prevVal = curVal;
+  }
+
+  return bestFlip;
 }
 
 /**
@@ -207,18 +312,25 @@ function processYahooChains(
   expirations: Date[],
   qqqSpot: number,
   nqPrice: number,
-  defaultSigma: number
+  defaultSigma: number,
+  syncOptions?: GEXSyncOptions
 ): GEXExposureData {
   const strikeMap = new Map<number, StrikeAccumulator>();
+  const spotSolverLegs: Array<{
+    strike: number;
+    oi: number;
+    iv: number;
+    T: number;
+    weight: number;
+    isCall: boolean;
+  }> = [];
   let totalCallGex = 0;
   let totalPutGex = 0;
   let zeroDteNetGex = 0;
   const now = Date.now();
 
   chains.forEach((chain, idx) => {
-    const expDate = new Date(expirations[idx] || expirations[0]).getTime();
-    const daysToExpiry = Math.max(0, (expDate - now) / (1000 * 60 * 60 * 24));
-    const T = Math.max(daysToExpiry / 365, 1 / 252);
+    const { T, intradayWeight } = resolveExpiryHorizon(expirations[idx] || expirations[0], now);
     const isNearest = idx === 0;
 
     const calls = chain.options?.[0]?.calls || [];
@@ -227,10 +339,14 @@ function processYahooChains(
     for (const c of calls) {
       const strike = c.strike;
       const oi = c.openInterest || 0;
-      if (oi <= 0) continue;
-      const iv = c.impliedVolatility > 0 ? c.impliedVolatility : defaultSigma;
+      if (oi <= 0 || !strike || strike <= 0) continue;
+      const iv = sanitizeOptionIv(c.impliedVolatility, defaultSigma);
       const gamma = computeBlackScholesGamma(qqqSpot, strike, T, iv);
-      const callGex = computeStrikeGex(gamma, oi, qqqSpot, true);
+      const callGex = intradayWeight * computeStrikeGex(gamma, oi, qqqSpot, true);
+
+      if (Math.abs(strike - qqqSpot) / qqqSpot <= 0.12) {
+        spotSolverLegs.push({ strike, oi, iv, T, weight: intradayWeight, isCall: true });
+      }
 
       let entry = strikeMap.get(strike);
       if (!entry) {
@@ -247,10 +363,14 @@ function processYahooChains(
     for (const p of puts) {
       const strike = p.strike;
       const oi = p.openInterest || 0;
-      if (oi <= 0) continue;
-      const iv = p.impliedVolatility > 0 ? p.impliedVolatility : defaultSigma;
+      if (oi <= 0 || !strike || strike <= 0) continue;
+      const iv = sanitizeOptionIv(p.impliedVolatility, defaultSigma);
       const gamma = computeBlackScholesGamma(qqqSpot, strike, T, iv);
-      const putGex = computeStrikeGex(gamma, oi, qqqSpot, false);
+      const putGex = intradayWeight * computeStrikeGex(gamma, oi, qqqSpot, false);
+
+      if (Math.abs(strike - qqqSpot) / qqqSpot <= 0.12) {
+        spotSolverLegs.push({ strike, oi, iv, T, weight: intradayWeight, isCall: false });
+      }
 
       let entry = strikeMap.get(strike);
       if (!entry) {
@@ -265,13 +385,20 @@ function processYahooChains(
     }
   });
 
-  return finalizeGEXData(strikeMap, qqqSpot, nqPrice, totalCallGex, totalPutGex, zeroDteNetGex, "YF_QQQ_MODEL_BS");
+  const solvedGammaFlip = solveSpotGammaFlip(spotSolverLegs, qqqSpot);
+
+  return finalizeGEXData(strikeMap, qqqSpot, nqPrice, totalCallGex, totalPutGex, zeroDteNetGex, "YF_QQQ_MODEL_BS", {
+    ...syncOptions,
+    solvedGammaFlip
+  });
 }
 
 export interface GEXSyncOptions {
   nqTimestamp?: string | number;
   underlyingTimestamp?: string | number;
   priorSynchronousSettlementBasis?: number;
+  intradayBandPct?: number;
+  solvedGammaFlip?: number;
 }
 
 /**
@@ -323,39 +450,89 @@ export function finalizeGEXData(
   let minPutGex = 0;
   let putWall = underlyingSpot * 0.99;
 
-  for (const K of sortedStrikes) {
+  // Scope intraday Call/Put wall selection to active strikes within intradayBandPct when provided
+  // (e.g., ±2.2% avoids deep-OTM multi-day hedge puts 800+ pts away from overshadowing active intraday levels).
+  const bandPct = syncOptions?.intradayBandPct;
+  const activeStrikes =
+    bandPct && bandPct > 0
+      ? sortedStrikes.filter(
+          (K) => K >= underlyingSpot * (1 - bandPct) && K <= underlyingSpot * (1 + bandPct)
+        )
+      : sortedStrikes;
+
+  const callCandidates = activeStrikes.some((K) => K >= underlyingSpot && (strikeMap.get(K)?.callGex ?? 0) > 0)
+    ? activeStrikes
+    : sortedStrikes;
+  const putCandidates = activeStrikes.some((K) => K <= underlyingSpot && (strikeMap.get(K)?.putGex ?? 0) < 0)
+    ? activeStrikes
+    : sortedStrikes;
+
+  for (const K of callCandidates) {
     const data = strikeMap.get(K)!;
     if (K >= underlyingSpot && data.callGex > maxCallGex) {
       maxCallGex = data.callGex;
       callWall = K;
     }
+  }
+  for (const K of putCandidates) {
+    const data = strikeMap.get(K)!;
     if (K <= underlyingSpot && data.putGex < minPutGex) {
       minPutGex = data.putGex;
       putWall = K;
     }
   }
 
-  // Find Gamma Flip strike (cumulative crossing zero)
-  let runningNetGex = 0;
-  let gammaFlip = underlyingSpot;
-  let prevStrike = sortedStrikes[0] || underlyingSpot;
-  let prevRunning = 0;
-
-  for (const K of sortedStrikes) {
-    const data = strikeMap.get(K)!;
-    const nextRunning = runningNetGex + data.netGex;
-    if (
-      prevRunning !== 0 &&
-      ((prevRunning < 0 && nextRunning >= 0) || (prevRunning > 0 && nextRunning <= 0))
-    ) {
-      const denom = nextRunning - prevRunning;
-      const factor = denom !== 0 ? Math.abs(prevRunning) / Math.abs(denom) : 0.5;
-      gammaFlip = prevStrike + factor * (K - prevStrike);
-      break;
+  // Find Gamma Flip: prefer exact spot-GEX solver when available; otherwise locate the netGex
+  // sign transition nearest to underlyingSpot (falling back to cumulative crossing nearest spot).
+  let gammaFlip = syncOptions?.solvedGammaFlip ?? underlyingSpot;
+  if (syncOptions?.solvedGammaFlip === undefined && sortedStrikes.length > 1) {
+    let bestPerStrikeFlip: number | undefined;
+    let bestPerStrikeDist = Infinity;
+    for (let i = 1; i < sortedStrikes.length; i++) {
+      const prevK = sortedStrikes[i - 1];
+      const curK = sortedStrikes[i];
+      const prevNet = strikeMap.get(prevK)!.netGex;
+      const curNet = strikeMap.get(curK)!.netGex;
+      if ((prevNet < 0 && curNet >= 0) || (prevNet > 0 && curNet <= 0)) {
+        const denom = curNet - prevNet;
+        const factor = denom !== 0 ? Math.abs(prevNet) / Math.abs(denom) : 0.5;
+        const crossK = prevK + factor * (curK - prevK);
+        const dist = Math.abs(crossK - underlyingSpot);
+        if (dist < bestPerStrikeDist) {
+          bestPerStrikeDist = dist;
+          bestPerStrikeFlip = crossK;
+        }
+      }
     }
-    prevRunning = nextRunning;
-    prevStrike = K;
-    runningNetGex = nextRunning;
+
+    if (bestPerStrikeFlip !== undefined) {
+      gammaFlip = bestPerStrikeFlip;
+    } else {
+      let runningNetGex = 0;
+      let prevStrike = sortedStrikes[0] || underlyingSpot;
+      let prevRunning = 0;
+      let bestCumDist = Infinity;
+      for (const K of sortedStrikes) {
+        const data = strikeMap.get(K)!;
+        const nextRunning = runningNetGex + data.netGex;
+        if (
+          prevRunning !== 0 &&
+          ((prevRunning < 0 && nextRunning >= 0) || (prevRunning > 0 && nextRunning <= 0))
+        ) {
+          const denom = nextRunning - prevRunning;
+          const factor = denom !== 0 ? Math.abs(prevRunning) / Math.abs(denom) : 0.5;
+          const crossK = prevStrike + factor * (K - prevStrike);
+          const dist = Math.abs(crossK - underlyingSpot);
+          if (dist < bestCumDist) {
+            bestCumDist = dist;
+            gammaFlip = crossK;
+          }
+        }
+        prevRunning = nextRunning;
+        prevStrike = K;
+        runningNetGex = nextRunning;
+      }
+    }
   }
 
   const totalNetGex = totalCallGex + totalPutGex;

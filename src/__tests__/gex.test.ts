@@ -151,5 +151,65 @@ describe("Delayed GEX Engine", () => {
       // Disclaimer matches contract
       expect(result.disclaimer).toBe("DELAYED OI-BASED GEX ESTIMATE (NOT LIVE DEALER INVENTORY)");
     });
+
+    it("scopes intraday walls to active band (±2.2%) and picks nearest-to-spot Gamma Flip", () => {
+      const underlyingSpot = 670;
+      const nqSpot = 27470; // basisRatio = 41.0
+      const strikeMap = new Map();
+
+      // Deep OTM passive hedging put 3% away (would otherwise be ~820 NQ pts away!)
+      strikeMap.set(650, {
+        strike: 650,
+        callGex: 1_000_000,
+        putGex: -90_000_000,
+        netGex: -89_000_000,
+        callOi: 100,
+        putOi: 10000
+      });
+      // Active intraday put wall within ±2.2% (665 -> 27,265, -205 pts)
+      strikeMap.set(665, {
+        strike: 665,
+        callGex: 20_000_000,
+        putGex: -55_000_000,
+        netGex: -35_000_000,
+        callOi: 2000,
+        putOi: 5000
+      });
+      // ATM call wall / positive net flip above 665
+      strikeMap.set(670, {
+        strike: 670,
+        callGex: 120_000_000,
+        putGex: -30_000_000,
+        netGex: 90_000_000,
+        callOi: 8000,
+        putOi: 2500
+      });
+      strikeMap.set(675, {
+        strike: 675,
+        callGex: 140_000_000,
+        putGex: -10_000_000,
+        netGex: 130_000_000,
+        callOi: 9000,
+        putOi: 800
+      });
+
+      const result = finalizeGEXData(
+        strikeMap,
+        underlyingSpot,
+        nqSpot,
+        281_000_000,
+        -185_000_000,
+        96_000_000,
+        "YF_QQQ_MODEL_BS",
+        { intradayBandPct: 0.022 }
+      );
+
+      // Put Wall should pick 665 (27,265) instead of deep-OTM 650 (26,650)
+      expect(result.putWallNq).toBe(665 * 41);
+      expect(result.callWallNq).toBe(675 * 41);
+      // Gamma flip must lie cleanly between 665 and 670 (27,265 .. 27,470), not far away
+      expect(result.gammaFlipNq).toBeGreaterThan(665 * 41);
+      expect(result.gammaFlipNq).toBeLessThan(670 * 41);
+    });
   });
 });

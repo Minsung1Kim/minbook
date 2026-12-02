@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   sanitizeCandleBars,
   computeCumulativeVWAP,
+  computeCumulativeVWAPBands,
   formatETTime,
   formatETDateTime
 } from "../components/chart/MinBookChart";
@@ -16,6 +17,7 @@ import {
   ChartDrawing
 } from "../components/chart/primitives";
 import {
+  aggregate1mTo3mBars,
   aggregate1hTo4hBars,
   sanitizeProxyWickOutliers,
   findTimeAlignedProxyPrice,
@@ -356,5 +358,28 @@ describe("MinBookChart Unit Tests", () => {
     expect(bridged.bars[1].volume).toBeGreaterThan(0);
     // 14:00Z bar translated strictly above the stalled 26389.75 close
     expect(bridged.bars[2].close).toBeGreaterThan(26640);
+  });
+
+  it("aggregates 1m bars into 3m buckets and computes VWAP ±1σ bands", () => {
+    const startMs = Date.parse("2026-12-01T14:30:00.000Z"); // 09:30 ET
+    const m1Bars: OHLCVBar[] = [
+      { timestamp: new Date(startMs).toISOString(), open: 27400, high: 27405, low: 27398, close: 27404, volume: 100 },
+      { timestamp: new Date(startMs + 60_000).toISOString(), open: 27404, high: 27410, low: 27402, close: 27408, volume: 120 },
+      { timestamp: new Date(startMs + 120_000).toISOString(), open: 27408, high: 27412, low: 27406, close: 27411, volume: 80 },
+      { timestamp: new Date(startMs + 180_000).toISOString(), open: 27411, high: 27416, low: 27409, close: 27415, volume: 110 }
+    ];
+
+    const m3Bars = aggregate1mTo3mBars(m1Bars);
+    expect(m3Bars).toHaveLength(2);
+    expect(m3Bars[0].open).toBe(27400);
+    expect(m3Bars[0].high).toBe(27412);
+    expect(m3Bars[0].low).toBe(27398);
+    expect(m3Bars[0].close).toBe(27411);
+    expect(m3Bars[0].volume).toBe(300);
+
+    const bands = computeCumulativeVWAPBands(m1Bars, false);
+    expect(bands.vwap).toHaveLength(4);
+    expect(bands.upper1Sd[3].value).toBeGreaterThanOrEqual(bands.vwap[3].value);
+    expect(bands.lower1Sd[3].value).toBeLessThanOrEqual(bands.vwap[3].value);
   });
 });

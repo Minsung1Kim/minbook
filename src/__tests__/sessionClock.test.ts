@@ -244,16 +244,15 @@ describe("Phase-Aware Tactical Playbook Directives (playbook.ts)", () => {
     expect(plan.sessionPhase).toBe("PRE_MARKET_LOCK");
   });
 
-  it("produces stay-flat recap directive with /journal recommendation during post-window", () => {
+  it("produces session-aware afternoon 1m continuation directive during NY PM", () => {
     const tuesdayAfternoon = new Date("2026-11-24T13:30:00-05:00");
     const sessionInfo = getCMESessionInfo(tuesdayAfternoon);
     const { sessionMetrics } = computeSessionLevels(21280, [], [], 24.0, undefined, sessionInfo.targetTradeDate);
 
     const plan = generateTacticalPlaybook(21280, sessionMetrics, mockBias, { sessionInfo });
 
-    expect(plan.singleTradeDirective).toContain("TUE 9:30 AM WINDOW COMPLETE — STAY FLAT / LOG TRADE");
-    expect(plan.singleTradeDirective).toContain("/journal");
-    expect(plan.singleTradeDirective).toContain("6:00 PM ET Globex open");
+    expect(plan.singleTradeDirective).toContain("NY AFTERNOON SESSION");
+    expect(plan.singleTradeDirective).toContain("1m MSS");
     expect(plan.sessionPhase).toBe("POST_WINDOW_RECAP");
     expect(plan.executionSubPhase).toBe("WINDOW_CLOSED");
   });

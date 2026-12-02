@@ -52,8 +52,8 @@ export function Dashboard() {
   const [currentProfile, setCurrentProfile] = useState<UserProfile | null>(null);
 
   const [isAutoRefreshOn, setIsAutoRefreshOn] = useState<boolean>(true);
-  const [refreshIntervalSec] = useState<number>(30);
-  const [countdown, setCountdown] = useState<number>(30);
+  const [refreshIntervalSec] = useState<number>(10);
+  const [countdown, setCountdown] = useState<number>(10);
   const [secondsAgo, setSecondsAgo] = useState<number>(0);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const lastFetchedTimeRef = useRef<number>(Date.now());
@@ -64,6 +64,9 @@ export function Dashboard() {
   const [copiedPriceId, setCopiedPriceId] = useState<string | null>(null);
   const [showQuantMath, setShowQuantMath] = useState<boolean>(false);
   const [showGameplan, setShowGameplan] = useState<boolean>(true);
+  const [outlookMode, setOutlookMode] = useState<"SCALP" | "SWING">("SCALP");
+  const [showRiskBox, setShowRiskBox] = useState<boolean>(false);
+  const [showSmtSignal, setShowSmtSignal] = useState<boolean>(false);
   const [selectedReplayId, setSelectedReplayId] = useState<string | null>(null);
   const [showReplayOutcome, setShowReplayOutcome] = useState<boolean>(false);
 
@@ -277,6 +280,8 @@ export function Dashboard() {
 
   const isBull = plainBrief?.direction === "BULLISH";
   const isBear = plainBrief?.direction === "BEARISH";
+  const activeLtfCard = activeBrief?.ltfTradeCard ?? plan?.ltfTradeCard;
+  const activeSmt = activeBrief?.sessionMetrics?.smtDivergence;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
@@ -402,6 +407,21 @@ export function Dashboard() {
                       <span className="px-2 py-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-mono font-semibold">
                         REPLAY · {selectedReplayLabel} {timezoneCode}
                       </span>
+                    )}
+
+                    {activeSmt?.hasDivergence && (
+                      <button
+                        type="button"
+                        onClick={() => setShowSmtSignal((prev) => !prev)}
+                        title={activeSmt.notes}
+                        className={`px-2 py-1 rounded text-[11px] font-mono font-semibold border transition-colors ${
+                          activeSmt.direction === "BULLISH"
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25"
+                            : "bg-rose-500/15 text-rose-300 border-rose-500/30 hover:bg-rose-500/25"
+                        }`}
+                      >
+                        {activeSmt.direction === "BULLISH" ? "BULLISH SMT" : "BEARISH SMT"} ({activeSmt.leadingAsset} Leads) · Plot
+                      </button>
                     )}
                   </div>
 
@@ -549,14 +569,44 @@ export function Dashboard() {
                 </div>
               )}
 
-              {/* 1H / 4H / Full Day Simple Predictions */}
+              {/* Intraday 1m Scalp (5m / 15m / 1H) or Swing (1H / 4H / Day) Outlooks */}
               <div className="pt-3 border-t border-zinc-800/70 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-                  <span>
-                    {selectedReplayFrame
-                      ? `Horizon Outlook As Of ${selectedReplayLabel} ${timezoneCode}`
-                      : "Horizon Outlook (1H / 4H / Day)"}
-                  </span>
+                  <div className="flex items-center space-x-2">
+                    <span>
+                      {selectedReplayFrame
+                        ? `Horizon Outlook As Of ${selectedReplayLabel} ${timezoneCode}`
+                        : outlookMode === "SCALP"
+                        ? "1m Intraday Scalp Outlook (5m / 15m / 1H)"
+                        : "Horizon Outlook (1H / 4H / Day)"}
+                    </span>
+                    {!selectedReplayFrame && plainBrief.intradayScalpOutlooks?.length > 0 && (
+                      <div className="inline-flex rounded bg-zinc-950 border border-zinc-800 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setOutlookMode("SCALP")}
+                          className={`px-1.5 py-0.2 rounded text-[10px] font-mono transition-colors ${
+                            outlookMode === "SCALP"
+                              ? "bg-zinc-800 text-zinc-100 font-semibold"
+                              : "text-zinc-500 hover:text-zinc-300"
+                          }`}
+                        >
+                          1m Scalp
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOutlookMode("SWING")}
+                          className={`px-1.5 py-0.2 rounded text-[10px] font-mono transition-colors ${
+                            outlookMode === "SWING"
+                              ? "bg-zinc-800 text-zinc-100 font-semibold"
+                              : "text-zinc-500 hover:text-zinc-300"
+                          }`}
+                        >
+                          1H/4H/Day
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   <span>
                     {activeBrief.dataSource.providerName} ·{" "}
                     {formattedExchangeTime ? `${formattedExchangeTime} ${timezoneCode} · ` : ""}
@@ -564,7 +614,12 @@ export function Dashboard() {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                  {plainBrief.horizonPredictions.map((item) => {
+                  {(outlookMode === "SCALP" &&
+                  !selectedReplayFrame &&
+                  plainBrief.intradayScalpOutlooks?.length > 0
+                    ? plainBrief.intradayScalpOutlooks
+                    : plainBrief.horizonPredictions
+                  ).map((item) => {
                     const realized =
                       item.horizon === "1H"
                         ? selectedReplayFrame?.outcome1h
@@ -778,6 +833,96 @@ export function Dashboard() {
               )}
             </div>
 
+            {/* 1C. LIVE 1M EXECUTION CARD */}
+            {activeLtfCard && (
+              <div className="rounded-lg bg-zinc-900/75 border border-zinc-800/80 px-4 py-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 font-mono">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+                      1m Setup Plan
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                        activeLtfCard.status === "STAND_ASIDE" || activeLtfCard.status === "OBSERVATION_LOCK"
+                          ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                          : activeLtfCard.direction === "LONG"
+                          ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                          : "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                      }`}
+                    >
+                      {activeLtfCard.status.replace(/_/g, " ")} · {activeLtfCard.direction}
+                    </span>
+                    {activeLtfCard.atr1mPts !== undefined && (
+                      <span className="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-[10px] text-zinc-400 tabular-nums">
+                        1m ATR {activeLtfCard.atr1mPts.toFixed(1)} pts
+                      </span>
+                    )}
+                    {activeLtfCard.fvgZone && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-[10px] text-sky-300 tabular-nums">
+                        1m FVG [{activeLtfCard.fvgZone.low.toFixed(1)}–{activeLtfCard.fvgZone.high.toFixed(1)}]
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRiskBox((prev) => !prev)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono font-semibold border transition-colors ${
+                      showRiskBox
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                        : "bg-zinc-950 border-zinc-800 text-zinc-300 hover:bg-zinc-800"
+                    }`}
+                  >
+                    {showRiskBox ? "Hide Risk Box on Chart" : "Show Risk Box on Chart"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 font-mono text-xs tabular-nums">
+                  <div className="px-2.5 py-1.5 rounded bg-zinc-950/70 border border-zinc-800/80">
+                    <div className="text-[10px] text-zinc-500 uppercase">Entry Zone</div>
+                    <div className="font-semibold text-zinc-100">
+                      {activeLtfCard.entryZone.low.toFixed(1)}–{activeLtfCard.entryZone.high.toFixed(1)}
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded bg-zinc-950/70 border border-zinc-800/80">
+                    <div className="text-[10px] text-zinc-500 uppercase">Stop Loss</div>
+                    <div className="font-semibold text-rose-400">
+                      {activeLtfCard.stopLoss.toFixed(2)} (-{activeLtfCard.stopPts.toFixed(1)})
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded bg-zinc-950/70 border border-zinc-800/80">
+                    <div className="text-[10px] text-zinc-500 uppercase">TP1 (10m Odds)</div>
+                    <div className="font-semibold text-emerald-400">
+                      {activeLtfCard.tp1.price.toFixed(2)} ({(activeLtfCard.tp1.hitProb10m * 100).toFixed(0)}%)
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded bg-zinc-950/70 border border-zinc-800/80">
+                    <div className="text-[10px] text-zinc-500 uppercase">TP2 Runner</div>
+                    <div className="font-semibold text-emerald-300">
+                      {activeLtfCard.tp2.price.toFixed(2)} (+{activeLtfCard.tp2.distancePts.toFixed(1)})
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded bg-zinc-950/70 border border-zinc-800/80">
+                    <div className="text-[10px] text-zinc-500 uppercase">Net R:R / Size</div>
+                    <div className="font-semibold text-zinc-100">
+                      {activeLtfCard.netRR.toFixed(2)}R · {activeLtfCard.contracts} MNQ
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded bg-zinc-950/70 border border-zinc-800/80">
+                    <div className="text-[10px] text-zinc-500 uppercase">Kill Switch</div>
+                    <div className="font-semibold text-amber-300">
+                      {activeLtfCard.killSwitchPrice.toFixed(2)}
+                    </div>
+                  </div>
+                </div>
+
+                {(activeLtfCard.antiChaseMessage || activeLtfCard.newsBlackoutWarning) && (
+                  <div className="text-[11px] font-mono text-amber-300/90">
+                    {activeLtfCard.newsBlackoutWarning || activeLtfCard.antiChaseMessage}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* 2. WORKSPACE: CHART (LEFT) + BOUNCE & TARGET AREAS (RIGHT) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
               {/* Chart */}
@@ -793,6 +938,9 @@ export function Dashboard() {
                   fullIntradayBars={brief.intradayBars}
                   showReplayOutcome={showReplayOutcome}
                   onToggleReplayOutcome={() => setShowReplayOutcome((prev) => !prev)}
+                  showRiskBox={showRiskBox}
+                  onToggleRiskBox={() => setShowRiskBox((prev) => !prev)}
+                  showSmtSignal={showSmtSignal}
                 />
               </div>
 

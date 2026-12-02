@@ -911,6 +911,24 @@ All notable changes and architectural decisions are logged here.
   - `npx vitest run --no-file-parallelism`: **20/20 test files, 152/152 tests passing**.
   - `npm run build`: **0 errors** across all 29 routes.
 
+## [2026-12-01] - 1m Intraday Scalping Optimization (Phase 1 + 2), GEX Fix & Swing-Pivot SMT Engine
+- **GEX Accuracy Fix ([gex.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/gex.ts), [service.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/service.ts)):**
+  - Anchored QQQ expiration `T` to `16:00 ET` of the expiry date instead of midnight UTC, sanitized outlier option IVs (`[0.05, 2.5]`), and applied intraday DTE gamma weighting (`1 / (1 + 0.55 * daysToExpiry)`).
+  - Replaced cumulative-from-strike-0 Gamma Flip (which triggered on deep-OTM noise) with a Black-Scholes `solveSpotGammaFlip` root-finder (`TotalNetGEX(S) = 0`) and nearest-to-spot per-strike sign transition in `finalizeGEXData`.
+  - Scoped live Call/Put Wall selection to active intraday strikes (`intradayBandPct: 0.022`) so passive deep-OTM hedging puts (800+ pts away) do not overshadow active intraday walls, and passed time-aligned `NQ` intraday bars into `getMarketGEX` for synchronous basis resolution.
+- **Swing-Pivot SMT Divergence Fix ([levels.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/levels.ts), [yahoo.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/yahoo.ts), [provider.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/provider.ts)):**
+  - Added `detectSwingPivotSMT` comparing time-aligned `NQ` vs `ES` fractal swing highs/lows (`P1 -> bounce/pullback -> P2`) across `5m` and `15m` bars (with live `ONH`/`ONL` sweep fallback and invalidation checks), plus `nq5mBars` / `esData.intraday5mBars` ingestion in `YahooFinanceProvider.getMacroData`.
+  - Snapped SMT trendline & marker timestamps onto active chart candle timestamps in [MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx) and surfaced a clickable SMT pill on [Dashboard.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/Dashboard.tsx).
+- **Phase 1 + Phase 2 `1m` Intraday Scalping Upgrade ([ltfExecution.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/execution/ltfExecution.ts), [footprint.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/footprint.ts), [playbook.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/playbook.ts), [plainEnglishBrief.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/plainEnglishBrief.ts), [chart/route.ts](file:///Users/minsung/Documents/GitHub/minbook/src/app/api/market-data/chart/route.ts)):**
+  - Enabled `"1m"` and `"3m"` (`aggregate1mTo3mBars`) in `/api/market-data/chart` and `MinBookChart.tsx` (defaulting to `1m`, adding `ETH`/`RTH` scope toggle, `5s` live `1m`/`3m` polling, VWAP `±1σ` bands, and live RTH `QQQ`/`SPY` tail bridging in `yahoo.ts`).
+  - Wired real `m1Bars` and `footprint.bars` from `service.ts` through `playbook.ts` into `evaluateLTFExecution` and Layer 2 Signal 4 (`Opening Flow`), and added session-regime-aware volume baselines + `m1DeltaLast5`/`m1FlowBias` in `footprint.ts`.
+  - Generalized `evaluateLTFExecution` beyond `09:30–10:00 ET` with `evaluateAllDay1mExecution`, `computeRolling1mAtr`, and `detectLatest1mFvg` across `NY AM`, `NY Lunch`, `NY PM`, `London`, and `Asia` sessions.
+  - Surfaced the `1m Setup Plan` card, `[1m Scalp | 1H/4H/Day]` horizon toggle (`intradayScalpOutlooks`), `RiskBoxPrimitive` chart overlay, and `10s` dashboard auto-sync on `Dashboard.tsx`.
+- **Verification:**
+  - `npx tsc --noEmit`: **0 errors**.
+  - `npm test`: **20/20 test files, 157/157 tests passing**.
+  - `npm run build`: **0 errors**.
+
 ## [2026-12-01] - Remove `1-2-3-4-5` Scalper Card & `Quick Scalp` Mode; Answer Questions Directly (`/chat`)
 - **Removed `1-5` Card & `Quick Scalp` Lock-In ([scalp-pipeline.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/chat/scalp-pipeline.ts), [api/chat/route.ts](file:///Users/minsung/Documents/GitHub/minbook/src/app/api/chat/route.ts), [ChatWorkspace.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chat/ChatWorkspace.tsx)):**
   - Removed the `Auto | Quick Scalp | Deep Dive` segmented toggle from `ChatWorkspace.tsx` and eliminated the `LIVE_SCALP` static 5-line card bypass and 360-token cap from `/api/chat`.
@@ -921,3 +939,21 @@ All notable changes and architectural decisions are logged here.
   - `npx tsc --noEmit`: **0 errors**.
   - `npx vitest run --no-file-parallelism`: **20/20 test files, 152/152 tests passing**.
   - `npm run build`: **0 errors** across all 29 routes.
+
+## [2026-12-01] - 1m Intraday Scalping Optimization (Phase 1 + 2), GEX Fix & Swing-Pivot SMT Engine
+- **GEX Accuracy Fix ([gex.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/gex.ts), [service.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/service.ts)):**
+  - Anchored QQQ expiration `T` to `16:00 ET` of the expiry date instead of midnight UTC, sanitized outlier option IVs (`[0.05, 2.5]`), and applied intraday DTE gamma weighting (`1 / (1 + 0.55 * daysToExpiry)`).
+  - Replaced cumulative-from-strike-0 Gamma Flip (which triggered on deep-OTM noise) with a Black-Scholes `solveSpotGammaFlip` root-finder (`TotalNetGEX(S) = 0`) and nearest-to-spot per-strike sign transition in `finalizeGEXData`.
+  - Scoped live Call/Put Wall selection to active intraday strikes (`intradayBandPct: 0.022`) so passive deep-OTM hedging puts (800+ pts away) do not overshadow active intraday walls, and passed time-aligned `NQ` intraday bars into `getMarketGEX` for synchronous basis resolution.
+- **Swing-Pivot SMT Divergence Fix ([levels.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/levels.ts), [yahoo.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/yahoo.ts), [provider.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/provider.ts)):**
+  - Added `detectSwingPivotSMT` comparing time-aligned `NQ` vs `ES` fractal swing highs/lows (`P1 -> bounce/pullback -> P2`) across `5m` and `15m` bars (with live `ONH`/`ONL` sweep fallback and invalidation checks), plus `nq5mBars` / `esData.intraday5mBars` ingestion in `YahooFinanceProvider.getMacroData`.
+  - Snapped SMT trendline & marker timestamps onto active chart candle timestamps in [MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx) and surfaced a clickable SMT pill on [Dashboard.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/Dashboard.tsx).
+- **Phase 1 + Phase 2 `1m` Intraday Scalping Upgrade ([ltfExecution.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/execution/ltfExecution.ts), [footprint.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/footprint.ts), [playbook.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/playbook.ts), [plainEnglishBrief.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/plainEnglishBrief.ts), [chart/route.ts](file:///Users/minsung/Documents/GitHub/minbook/src/app/api/market-data/chart/route.ts)):**
+  - Enabled `"1m"` and `"3m"` (`aggregate1mTo3mBars`) in `/api/market-data/chart` and `MinBookChart.tsx` (defaulting to `1m`, adding `ETH`/`RTH` scope toggle, `5s` live `1m`/`3m` polling, VWAP `±1σ` bands, and live RTH `QQQ`/`SPY` tail bridging in `yahoo.ts`).
+  - Wired real `m1Bars` and `footprint.bars` from `service.ts` through `playbook.ts` into `evaluateLTFExecution` and Layer 2 Signal 4 (`Opening Flow`), and added session-regime-aware volume baselines + `m1DeltaLast5`/`m1FlowBias` in `footprint.ts`.
+  - Generalized `evaluateLTFExecution` beyond `09:30–10:00 ET` with `evaluateAllDay1mExecution`, `computeRolling1mAtr`, and `detectLatest1mFvg` across `NY AM`, `NY Lunch`, `NY PM`, `London`, and `Asia` sessions.
+  - Surfaced the `1m Setup Plan` card, `[1m Scalp | 1H/4H/Day]` horizon toggle (`intradayScalpOutlooks`), `RiskBoxPrimitive` chart overlay, and `10s` dashboard auto-sync on `Dashboard.tsx`.
+- **Verification:**
+  - `npx tsc --noEmit`: **0 errors**.
+  - `npm test`: **20/20 test files, 157/157 tests passing**.
+  - `npm run build`: **0 errors**.

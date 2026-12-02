@@ -54,6 +54,13 @@ export interface HorizonPrediction {
   summary: string;
 }
 
+export interface IntradayScalpOutlook {
+  horizon: "5M" | "15M" | "1H";
+  label: string;
+  bias: "BULLISH" | "BEARISH" | "NEUTRAL";
+  summary: string;
+}
+
 export interface PlainEnglishBrief {
   direction: BiasDirectionLabel;
   verdictTitle: string;
@@ -66,6 +73,7 @@ export interface PlainEnglishBrief {
     sizeMultiplier: 1.0 | 0.5 | 0.0;
   };
   horizonPredictions: HorizonPrediction[];
+  intradayScalpOutlooks: IntradayScalpOutlook[];
   gameplan: FuturesGameplan;
   quantFacts: QuantFactItem[];
   bounceAreas: ActionableArea[];
@@ -439,17 +447,29 @@ export function buildPlainEnglishBrief(
   // Fact 7: Order Flow (1m Derived Delta)
   if (footprint) {
     const cvd = footprint.sessionCvd;
+    const m1Delta = footprint.m1DeltaLast5;
+    const m1Bias = footprint.m1FlowBias;
+    const flowStatus =
+      m1Bias === "BUYING_PRESSURE" || cvd > 500
+        ? "BULLISH"
+        : m1Bias === "SELLING_PRESSURE" || cvd < -500
+        ? "BEARISH"
+        : "NEUTRAL";
     quantFacts.push({
       id: "order-flow",
       label: "1m Buying vs Selling Flow",
-      status: cvd > 500 ? "BULLISH" : cvd < -500 ? "BEARISH" : "NEUTRAL",
+      status: flowStatus,
       headline:
-        cvd > 500
-          ? "Net buying pressure across 1-minute volume bars"
+        m1Bias === "BUYING_PRESSURE"
+          ? "Active 1m buying pressure over the last 5 minutes"
+          : m1Bias === "SELLING_PRESSURE"
+          ? "Active 1m selling pressure over the last 5 minutes"
+          : cvd > 500
+          ? "Net buying pressure across session 1-minute bars"
           : cvd < -500
-          ? "Net selling pressure across 1-minute volume bars"
+          ? "Net selling pressure across session 1-minute bars"
           : "1-minute buying and selling volume is balanced",
-      mathDetail: `Session Delta Proxy: ${cvd >= 0 ? "+" : ""}${Math.round(cvd).toLocaleString()} · RTH Delta: ${footprint.rthCvd >= 0 ? "+" : ""}${Math.round(footprint.rthCvd).toLocaleString()} (1m derived)`
+      mathDetail: `${m1Delta !== undefined ? `Last 5m 1m Delta: ${m1Delta >= 0 ? "+" : ""}${m1Delta.toLocaleString()} · ` : ""}Session Delta: ${cvd >= 0 ? "+" : ""}${Math.round(cvd).toLocaleString()} · RTH: ${footprint.rthCvd >= 0 ? "+" : ""}${Math.round(footprint.rthCvd).toLocaleString()}`
     });
   }
 
@@ -691,7 +711,7 @@ export function buildPlainEnglishBrief(
         return `Market is currently paused (${sessionInfo.activeSessionLabel}). Watch ${nearestSweep.label} as the first key sweep zone when trading resumes.`;
       }
       const sessionDisplay = activeSession === "NY_PM" ? "NY PM" : activeSession === "NY_LUNCH" ? "NY Lunch" : "NY AM";
-      return `${sessionDisplay}: price is near ${nearestSweep.label}${isVolatileSurface ? " in elevated volatility" : ""}. Let price sweep that level and reclaim/reject cleanly on 5m before entering — don't chase spikes.`;
+      return `${sessionDisplay}: price is near ${nearestSweep.label}${isVolatileSurface ? " in elevated volatility" : ""}. Let price sweep that level and print a 1m MSS reclaim/reject before entering — don't chase spikes.`;
     }
 
     if (isOpeningBellWindow) {
@@ -715,6 +735,8 @@ export function buildPlainEnglishBrief(
         detail: buildStopHuntDetail()
       };
 
+  const ltf = brief.ltfTradeCard ?? plan.ltfTradeCard;
+  const atr1mNote = ltf?.atr1mPts ? `1m ATR ~${ltf.atr1mPts.toFixed(1)} pts` : `15m ATR ~${atr15.toFixed(0)} pts`;
   const needsExtraSlRoom = Boolean(
     isVolatileSurface || gex?.netGammaRegime === "NEGATIVE_GAMMA" || atr15 >= 32
   );
@@ -722,12 +744,12 @@ export function buildPlainEnglishBrief(
     ? {
         mode: "EXTRA_ROOM",
         badge: "GIVE EXTRA ROOM (+5–8 pts past wick)",
-        detail: `15m swings are wide (~${atr15.toFixed(0)} pts${vol?.isNegativeVrp ? ", realized vol > implied" : ""}). Place your stop 5–8 pts beyond the swing wick so normal noise doesn't tag you.`
+        detail: `${atr1mNote}${vol?.isNegativeVrp ? ", realized vol > implied" : ""}. Place your 1m structural stop 5–8 pts beyond the sweep/swing wick so normal noise doesn't tag you.`
       }
     : {
         mode: "AT_WICK",
         badge: "AT THE WICK (+2–3 pts buffer)",
-        detail: `Volatility is normal (15m ATR ~${atr15.toFixed(0)} pts${gex?.netGammaRegime === "POSITIVE_GAMMA" ? ", +GEX dampening" : ""}). Putting your stop 2–3 pts beyond the sweep/swing wick is enough.`
+        detail: `Volatility is normal (${atr1mNote}${gex?.netGammaRegime === "POSITIVE_GAMMA" ? ", +GEX dampening" : ""}). Putting your 1m stop 2–3 pts beyond the sweep/swing wick is enough.`
       };
 
   const sessionNoteText = (() => {
@@ -1024,6 +1046,86 @@ export function buildPlainEnglishBrief(
     ];
   })();
 
+  const intradayScalpOutlooks: IntradayScalpOutlook[] = (() => {
+    const m1Bias =
+      ltf?.direction === "LONG"
+        ? "BULLISH"
+        : ltf?.direction === "SHORT"
+        ? "BEARISH"
+        : direction === "BULLISH"
+        ? "BULLISH"
+        : direction === "BEARISH"
+        ? "BEARISH"
+        : "NEUTRAL";
+    const flowTag =
+      footprint?.m1FlowBias === "BUYING_PRESSURE"
+        ? "1m flow leaning buy-side"
+        : footprint?.m1FlowBias === "SELLING_PRESSURE"
+        ? "1m flow leaning sell-side"
+        : "1m flow balanced";
+    const h1Pred = horizonPredictions.find((h) => h.horizon === "1H");
+
+    if (ltf) {
+      const m5Summary =
+        ltf.status === "OBSERVATION_LOCK"
+          ? `09:30–09:33 opening lock active. Track 3m range [${fmtPrice(ltf.orl3m ?? metrics.onl)} – ${fmtPrice(ltf.orh3m ?? metrics.onh)}] before placing a 1m order.`
+          : ltf.antiChaseWarning
+          ? `Extended from 1m pullback zone [${fmtPrice(ltf.entryZone.low)}–${fmtPrice(ltf.entryZone.high)}]. Wait for a limit fill rather than chasing (${flowTag}).`
+          : ltf.status === "STAND_ASIDE"
+          ? `1m signals mixed (${flowTag}). Wait for a sweep of ${fmtPrice(metrics.sessionVwap)} (VWAP) or nearest session swing before clicking.`
+          : `${ltf.archetype === "SWEEP_MSS_REVERSAL" ? "1m Sweep + MSS active" : "1m pullback zone"} [${fmtPrice(ltf.entryZone.low)}–${fmtPrice(ltf.entryZone.high)}], stop ${fmtPrice(ltf.stopLoss)} (-${ltf.stopPts.toFixed(1)} pts). ${flowTag}.`;
+
+      const m15Summary =
+        ltf.status === "STAND_ASIDE"
+          ? `No high-conviction 1m trigger yet; next magnets are ${fmtPrice(ltf.tp1.price)} (TP1) or Session VWAP (${fmtPrice(metrics.sessionVwap)}).`
+          : `TP1 at ${fmtPrice(ltf.tp1.price)} (+${ltf.tp1.distancePts.toFixed(1)} pts, ${(ltf.tp1.hitProb10m * 100).toFixed(0)}% 10m odds); TP2 runner at ${fmtPrice(ltf.tp2.price)} (+${ltf.tp2.distancePts.toFixed(1)} pts).`;
+
+      return [
+        {
+          horizon: "5M",
+          label: "Next 5 Min (1m Setup)",
+          bias: ltf.status === "STAND_ASIDE" ? "NEUTRAL" : m1Bias,
+          summary: m5Summary
+        },
+        {
+          horizon: "15M",
+          label: "Next 15 Min (Targets)",
+          bias: ltf.status === "STAND_ASIDE" ? "NEUTRAL" : m1Bias,
+          summary: m15Summary
+        },
+        {
+          horizon: "1H",
+          label: "Next 1 Hr (Context)",
+          bias: h1Pred?.bias ?? (direction === "BULLISH" ? "BULLISH" : direction === "BEARISH" ? "BEARISH" : "NEUTRAL"),
+          summary:
+            h1Pred?.summary ??
+            `Session VWAP at ${fmtPrice(metrics.sessionVwap)} remains the intraday control pivot.`
+        }
+      ];
+    }
+
+    return [
+      {
+        horizon: "5M",
+        label: "Next 5 Min (1m Setup)",
+        bias: direction === "BULLISH" ? "BULLISH" : direction === "BEARISH" ? "BEARISH" : "NEUTRAL",
+        summary: `Wait for 1m candle confirmation near Session VWAP (${fmtPrice(metrics.sessionVwap)}) (${flowTag}).`
+      },
+      {
+        horizon: "15M",
+        label: "Next 15 Min (Targets)",
+        bias: direction === "BULLISH" ? "BULLISH" : direction === "BEARISH" ? "BEARISH" : "NEUTRAL",
+        summary: h1Pred?.summary ?? `Monitor nearest bounce and target levels on 1m.`
+      },
+      {
+        horizon: "1H",
+        label: "Next 1 Hr (Context)",
+        bias: h1Pred?.bias ?? "NEUTRAL",
+        summary: h1Pred?.summary ?? `Session VWAP at ${fmtPrice(metrics.sessionVwap)}.`
+      }
+    ];
+  })();
+
   return {
     direction,
     verdictTitle,
@@ -1031,6 +1133,7 @@ export function buildPlainEnglishBrief(
     scoreSummary,
     riskStatus,
     horizonPredictions,
+    intradayScalpOutlooks,
     gameplan,
     quantFacts,
     bounceAreas: dedupedBounces,

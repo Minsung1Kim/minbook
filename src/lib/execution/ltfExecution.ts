@@ -13,6 +13,7 @@ import {
 import { computeDetailedRiskPlan } from "../risk/sizing";
 import { checkTier1NewsBlackout } from "../market/economicCalendar";
 import { getBarETParts } from "../market/levels";
+import { getCMESessionInfo, getETParts } from "../market/sessionClock";
 
 /**
  * Standard Normal Cumulative Distribution Function (Rational approximation, error < 1.5e-7)
@@ -178,7 +179,417 @@ export interface EvaluateLTFExecutionParams {
 }
 
 /**
- * Evaluates real-time 1-minute execution context between 09:30 and 09:50 AM ET.
+ * Computes rolling True Range ATR across 1-minute bars.
+ */
+export function computeRolling1mAtr(m1Bars: OHLCVBar[], period: number = 14): number {
+  if (m1Bars.length === 0) return 4.0;
+  const slice = m1Bars.slice(-(period + 1));
+  if (slice.length === 1) {
+    return Math.max(1.0, slice[0].high - slice[0].low);
+  }
+  const trs: number[] = [];
+  for (let i = 1; i < slice.length; i++) {
+    const prevClose = slice[i - 1].close;
+    const b = slice[i];
+    const tr = Math.max(b.high - b.low, Math.abs(b.high - prevClose), Math.abs(b.low - prevClose));
+    if (Number.isFinite(tr) && tr > 0) trs.push(tr);
+  }
+  if (trs.length === 0) return 4.0;
+  const avg = trs.reduce((s, v) => s + v, 0) / trs.length;
+  return Math.round(Math.max(1.0, avg) * 100) / 100;
+}
+
+/**
+ * Detects the most recent unmitigated 3-candle 1m Fair Value Gap (FVG) aligned with direction.
+ */
+export function detectLatest1mFvg(
+  m1Bars: OHLCVBar[],
+  direction: "LONG" | "SHORT"
+): { low: number; high: number } | null {
+  if (m1Bars.length < 4) return null;
+  const recent = m1Bars.slice(-24);
+  for (let i = recent.length - 1; i >= 2; i--) {
+    const c1 = recent[i - 2];
+    const c3 = recent[i];
+    if (direction === "LONG" && c3.low > c1.high + 0.5) {
+      const fvgLow = c1.high;
+      const fvgHigh = c3.low;
+      // Verify gap hasn't been completely filled by subsequent bars
+      const after = recent.slice(i + 1);
+      const mitigated = after.some((b) => b.low <= fvgLow);
+      if (!mitigated) {
+        return { low: Math.round(fvgLow * 100) / 100, high: Math.round(fvgHigh * 100) / 100 };
+      }
+    }
+    if (direction === "SHORT" && c3.high < c1.low - 0.5) {
+      const fvgLow = c3.high;
+      const fvgHigh = c1.low;
+      const after = recent.slice(i + 1);
+      const mitigated = after.some((b) => b.high >= fvgHigh);
+      if (!mitigated) {
+        return { low: Math.round(fvgLow * 100) / 100, high: Math.round(fvgHigh * 100) / 100 };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Evaluates all-day 1-minute intraday execution context outside the 09:30–10:00 ET opening bell window.
+ */
+function evaluateAllDay1mExecution(params: {
+  m1Bars: OHLCVBar[];
+  currentPrice: number;
+  atrOpen15m: number;
+  metrics: SessionMetrics;
+  layer1?: Layer1RiskGates;
+  layer2?: Layer2DirectionalScore;
+  keyLevels: KeyLevel[];
+  propProfile?: PropProfile;
+  blackoutCheck: ReturnType<typeof checkTier1NewsBlackout>;
+}): LTFTradeCard {
+  const {
+    m1Bars,
+    currentPrice,
+    atrOpen15m,
+    metrics,
+    layer1,
+    layer2,
+    keyLevels,
+    propProfile,
+    blackoutCheck
+  } = params;
+
+  const sessionInfo = getCMESessionInfo();
+  const atr1m = computeRolling1mAtr(m1Bars, 14);
+  const effectiveAtr15m = Math.max(12.0, Math.min(atrOpen15m * 1.15, Math.round(atr1m * Math.sqrt(15) * 10) / 10));
+  const stopRange = computeVolatilityScaledStopRange(currentPrice, Math.max(10, atr1m * Math.sqrt(5)));
+  const stopBuffer = Math.max(2.0, Math.round(0.35 * atr1m * 10) / 10);
+
+  let direction: "LONG" | "SHORT" =
+    layer2?.direction === "BULLISH"
+      ? "LONG"
+      : layer2?.direction === "BEARISH"
+      ? "SHORT"
+      : currentPrice >= metrics.sessionVwap
+      ? "LONG"
+      : "SHORT";
+
+  // Rolling 35-bar 1m window for swing impulse & recent sweep detection
+  const recent1m = m1Bars.slice(-35);
+  const impulseSlice = recent1m.slice(0, Math.max(1, recent1m.length - 3));
+  const last8Bars = recent1m.slice(-8);
+
+  const swingHigh30 =
+    impulseSlice.length > 0 ? Math.max(...impulseSlice.map((b) => b.high)) : currentPrice + atr1m * 3;
+  const swingLow30 =
+    impulseSlice.length > 0 ? Math.min(...impulseSlice.map((b) => b.low)) : currentPrice - atr1m * 3;
+
+  // Active intraday liquidity pools to check for 1m Sweep + MSS Reversal
+  const liquidityWatch: number[] = [
+    metrics.onh,
+    metrics.onl,
+    metrics.sessionVwap,
+    metrics.pdh,
+    metrics.pdl,
+    swingHigh30,
+    swingLow30
+  ];
+  if (metrics.asiaHigh) liquidityWatch.push(metrics.asiaHigh);
+  if (metrics.asiaLow) liquidityWatch.push(metrics.asiaLow);
+  if (metrics.londonHigh) liquidityWatch.push(metrics.londonHigh);
+  if (metrics.londonLow) liquidityWatch.push(metrics.londonLow);
+
+  let isSweepMssReversal = false;
+  let sweepLevel = 0;
+  let sweepExtreme = 0;
+
+  // Check Bullish 1m Sweep + MSS Reversal
+  for (const lvl of liquidityWatch) {
+    if (!lvl || !Number.isFinite(lvl) || Math.abs(lvl - currentPrice) > Math.max(45, effectiveAtr15m * 1.5)) {
+      continue;
+    }
+    const sweptIdx = last8Bars.findIndex((b) => b.low < lvl - 0.5 && b.high >= lvl - atr1m * 2);
+    if (sweptIdx >= 0 && sweptIdx < last8Bars.length - 1) {
+      const sub = last8Bars.slice(sweptIdx);
+      const lowest = Math.min(...sub.map((b) => b.low));
+      const disp = sub.slice(1).find((b) => b.close > lvl && b.close > b.open);
+      if (disp) {
+        isSweepMssReversal = true;
+        direction = "LONG";
+        sweepLevel = lvl;
+        sweepExtreme = lowest;
+        break;
+      }
+    }
+  }
+
+  // Check Bearish 1m Sweep + MSS Reversal
+  if (!isSweepMssReversal) {
+    for (const lvl of liquidityWatch) {
+      if (!lvl || !Number.isFinite(lvl) || Math.abs(lvl - currentPrice) > Math.max(45, effectiveAtr15m * 1.5)) {
+        continue;
+      }
+      const sweptIdx = last8Bars.findIndex((b) => b.high > lvl + 0.5 && b.low <= lvl + atr1m * 2);
+      if (sweptIdx >= 0 && sweptIdx < last8Bars.length - 1) {
+        const sub = last8Bars.slice(sweptIdx);
+        const highest = Math.max(...sub.map((b) => b.high));
+        const disp = sub.slice(1).find((b) => b.close < lvl && b.close < b.open);
+        if (disp) {
+          isSweepMssReversal = true;
+          direction = "SHORT";
+          sweepLevel = lvl;
+          sweepExtreme = highest;
+          break;
+        }
+      }
+    }
+  }
+
+  const fvgZone = detectLatest1mFvg(m1Bars, direction);
+  const archetype: LTFTradeCard["archetype"] = isSweepMssReversal
+    ? "SWEEP_MSS_REVERSAL"
+    : "RETRACE_CONTINUATION";
+
+  let entryZone = { low: currentPrice - 2, high: currentPrice + 2, mid: currentPrice };
+  let stopLoss = 0;
+  let stopPts = stopRange.recommendedPts;
+
+  if (isSweepMssReversal) {
+    if (direction === "LONG") {
+      const lowB = fvgZone ? Math.min(sweepLevel - 1.5, fvgZone.low) : sweepLevel - 1.5;
+      const highB = fvgZone ? Math.max(sweepLevel + 2.0, fvgZone.high) : sweepLevel + 2.0;
+      entryZone = {
+        low: Math.round(lowB * 100) / 100,
+        high: Math.round(highB * 100) / 100,
+        mid: Math.round(((lowB + highB) / 2) * 100) / 100
+      };
+      const rawDist = Math.abs(entryZone.mid - (sweepExtreme - stopBuffer));
+      stopPts = Math.max(stopRange.minPts, Math.min(stopRange.maxPts, Math.round(rawDist * 10) / 10));
+      stopLoss = Math.round((entryZone.mid - stopPts) * 100) / 100;
+    } else {
+      const lowB = fvgZone ? Math.min(sweepLevel - 2.0, fvgZone.low) : sweepLevel - 2.0;
+      const highB = fvgZone ? Math.max(sweepLevel + 1.5, fvgZone.high) : sweepLevel + 1.5;
+      entryZone = {
+        low: Math.round(lowB * 100) / 100,
+        high: Math.round(highB * 100) / 100,
+        mid: Math.round(((lowB + highB) / 2) * 100) / 100
+      };
+      const rawDist = Math.abs(sweepExtreme + stopBuffer - entryZone.mid);
+      stopPts = Math.max(stopRange.minPts, Math.min(stopRange.maxPts, Math.round(rawDist * 10) / 10));
+      stopLoss = Math.round((entryZone.mid + stopPts) * 100) / 100;
+    }
+  } else {
+    const legHigh = Math.max(...recent1m.map((b) => b.high));
+    const legLow = Math.min(...recent1m.map((b) => b.low));
+    const legRange = Math.max(6.0, legHigh - legLow);
+
+    if (direction === "LONG") {
+      const r40 = legHigh - 0.4 * legRange;
+      const r50 = legHigh - 0.5 * legRange;
+      const zoneLow = fvgZone && fvgZone.high < currentPrice + 4 ? fvgZone.low : Math.min(r40, r50);
+      const zoneHigh = fvgZone && fvgZone.high < currentPrice + 4 ? fvgZone.high : Math.max(r40, r50);
+      entryZone = {
+        low: Math.round(zoneLow * 100) / 100,
+        high: Math.round(zoneHigh * 100) / 100,
+        mid: Math.round(((zoneLow + zoneHigh) / 2) * 100) / 100
+      };
+      const recentSwingLow = Math.min(...recent1m.slice(-6).map((b) => b.low));
+      const rawDist = Math.abs(entryZone.mid - (Math.min(entryZone.low, recentSwingLow) - stopBuffer));
+      stopPts = Math.max(stopRange.minPts, Math.min(stopRange.maxPts, Math.round(rawDist * 10) / 10));
+      stopLoss = Math.round((entryZone.mid - stopPts) * 100) / 100;
+    } else {
+      const r40 = legLow + 0.4 * legRange;
+      const r50 = legLow + 0.5 * legRange;
+      const zoneLow = fvgZone && fvgZone.low > currentPrice - 4 ? fvgZone.low : Math.min(r40, r50);
+      const zoneHigh = fvgZone && fvgZone.low > currentPrice - 4 ? fvgZone.high : Math.max(r40, r50);
+      entryZone = {
+        low: Math.round(zoneLow * 100) / 100,
+        high: Math.round(zoneHigh * 100) / 100,
+        mid: Math.round(((zoneLow + zoneHigh) / 2) * 100) / 100
+      };
+      const recentSwingHigh = Math.max(...recent1m.slice(-6).map((b) => b.high));
+      const rawDist = Math.abs(Math.max(entryZone.high, recentSwingHigh) + stopBuffer - entryZone.mid);
+      stopPts = Math.max(stopRange.minPts, Math.min(stopRange.maxPts, Math.round(rawDist * 10) / 10));
+      stopLoss = Math.round((entryZone.mid + stopPts) * 100) / 100;
+    }
+  }
+
+  const liveDistFromEntry = Math.abs(currentPrice - entryZone.mid);
+  const chaseThreshold = Math.max(8.0, Math.min(18.0, atr1m * 2.5));
+  const antiChaseWarning =
+    !isSweepMssReversal &&
+    (direction === "LONG" ? currentPrice > entryZone.high + 3.0 : currentPrice < entryZone.low - 3.0) &&
+    liveDistFromEntry > chaseThreshold;
+  const antiChaseMessage = antiChaseWarning
+    ? `ANTI-CHASE GATE: Price (${currentPrice.toFixed(2)}) is ${liveDistFromEntry.toFixed(1)} pts away from 1m pullback zone [${entryZone.low.toFixed(1)}–${entryZone.high.toFixed(1)}]. Wait with a limit order.`
+    : undefined;
+
+  const entryRefPrice = entryZone.mid;
+  const minTP1Dist = Math.max(6.0, Math.min(12.0, Math.round(stopPts * 0.9 * 10) / 10));
+  const maxTP1Dist = Math.max(minTP1Dist + 4.0, Math.min(20.0, Math.round(stopPts * 1.4 * 10) / 10));
+  const minTP2Dist = Math.max(maxTP1Dist + 2.0, Math.round(stopPts * 1.6 * 10) / 10);
+  const maxTP2Dist = Math.max(minTP2Dist + 6.0, Math.min(40.0, Math.round(stopPts * 2.4 * 10) / 10));
+  const htfDemoteDist = maxTP2Dist;
+
+  const candidates: Array<{ name: string; price: number; distance: number }> = [];
+  if (metrics.sessionVwap) candidates.push({ name: "Session VWAP", price: metrics.sessionVwap, distance: Math.abs(metrics.sessionVwap - entryRefPrice) });
+  if (metrics.onMid) candidates.push({ name: "ON Mid", price: metrics.onMid, distance: Math.abs(metrics.onMid - entryRefPrice) });
+  if (metrics.priorDayPoc) candidates.push({ name: "Prior POC", price: metrics.priorDayPoc, distance: Math.abs(metrics.priorDayPoc - entryRefPrice) });
+  for (const kl of keyLevels) {
+    if (!candidates.some((c) => Math.abs(c.price - kl.price) < 2.0)) {
+      candidates.push({ name: kl.shortName || kl.name, price: kl.price, distance: Math.abs(kl.price - entryRefPrice) });
+    }
+  }
+  const directionalCandidates = candidates.filter((c) =>
+    direction === "LONG" ? c.price > entryRefPrice : c.price < entryRefPrice
+  );
+
+  const defaultTp1Dist = Math.max(minTP1Dist, Math.min(maxTP1Dist, Math.round(1.1 * stopPts * 10) / 10));
+  const tp1Cand = directionalCandidates
+    .filter((c) => c.distance >= minTP1Dist && c.distance <= maxTP1Dist)
+    .sort((a, b) => Math.abs(a.distance - defaultTp1Dist) - Math.abs(b.distance - defaultTp1Dist))[0];
+  const tp1Dist = tp1Cand ? tp1Cand.distance : defaultTp1Dist;
+  const tp1Price = direction === "LONG" ? entryRefPrice + tp1Dist : entryRefPrice - tp1Dist;
+  const tp1Rationale = tp1Cand
+    ? `${tp1Cand.name} (+${tp1Dist.toFixed(1)} pts)`
+    : `1m Scalp Target 1 (+${tp1Dist.toFixed(1)} pts)`;
+
+  const defaultTp2Dist = Math.max(minTP2Dist, Math.min(maxTP2Dist, Math.round(1.8 * stopPts * 10) / 10));
+  const tp2Cand = directionalCandidates
+    .filter((c) => c.distance >= minTP2Dist && c.distance <= maxTP2Dist)
+    .sort((a, b) => Math.abs(a.distance - defaultTp2Dist) - Math.abs(b.distance - defaultTp2Dist))[0];
+  let tp2Dist = tp2Cand ? tp2Cand.distance : defaultTp2Dist;
+  let tp2Price = direction === "LONG" ? entryRefPrice + tp2Dist : entryRefPrice - tp2Dist;
+  let tp2Rationale = tp2Cand
+    ? `${tp2Cand.name} (+${tp2Dist.toFixed(1)} pts)`
+    : `1m Scalp Extension (+${tp2Dist.toFixed(1)} pts)`;
+
+  if (propProfile?.drawdownMode === "INTRADAY_UNREALIZED") {
+    const maxAllowedTp2Dist = Math.round(1.8 * stopPts * 10) / 10;
+    if (tp2Dist > maxAllowedTp2Dist) {
+      tp2Dist = maxAllowedTp2Dist;
+      tp2Price = direction === "LONG" ? entryZone.mid + tp2Dist : entryZone.mid - tp2Dist;
+      tp2Rationale = `Capped at 1.8R (${tp2Dist.toFixed(1)} pts) - Intraday Unrealized Mode`;
+    }
+  }
+
+  const isCautionRegime =
+    !layer2 ||
+    layer2.verdict === "CAUTION / CHOP RISK" ||
+    layer2.verdict === "STAND ASIDE / HIGH VOL" ||
+    layer1?.sizeMultiplier === 0;
+  const isAlignedDirection =
+    !isCautionRegime &&
+    ((direction === "LONG" && layer2?.direction === "BULLISH") ||
+      (direction === "SHORT" && layer2?.direction === "BEARISH"));
+  const sigma1m = Math.max(1.5, atr1m * 0.65);
+  const driftPtsPerMin = isAlignedDirection ? Math.round(0.08 * sigma1m * 1000) / 1000 : 0;
+
+  const tp1: ReachabilityTarget = {
+    price: Math.round(tp1Price * 100) / 100,
+    distancePts: Math.round(tp1Dist * 100) / 100,
+    hitProb5m: computeDoubleBarrierHitProbability({ tpPts: tp1Dist, slPts: stopPts, horizonMinutes: 5, atrOpen15m: effectiveAtr15m, driftPtsPerMin }),
+    hitProb10m: computeDoubleBarrierHitProbability({ tpPts: tp1Dist, slPts: stopPts, horizonMinutes: 10, atrOpen15m: effectiveAtr15m, driftPtsPerMin }),
+    hitProb15m: computeDoubleBarrierHitProbability({ tpPts: tp1Dist, slPts: stopPts, horizonMinutes: 15, atrOpen15m: effectiveAtr15m, driftPtsPerMin }),
+    rationale: tp1Rationale
+  };
+
+  const tp2: ReachabilityTarget = {
+    price: Math.round(tp2Price * 100) / 100,
+    distancePts: Math.round(tp2Dist * 100) / 100,
+    hitProb5m: computeDoubleBarrierHitProbability({ tpPts: tp2Dist, slPts: stopPts, horizonMinutes: 5, atrOpen15m: effectiveAtr15m, driftPtsPerMin }),
+    hitProb10m: computeDoubleBarrierHitProbability({ tpPts: tp2Dist, slPts: stopPts, horizonMinutes: 10, atrOpen15m: effectiveAtr15m, driftPtsPerMin }),
+    hitProb15m: computeDoubleBarrierHitProbability({ tpPts: tp2Dist, slPts: stopPts, horizonMinutes: 15, atrOpen15m: effectiveAtr15m, driftPtsPerMin }),
+    rationale: tp2Rationale
+  };
+
+  const htfDemotedLevels: HTFDemotedLevel[] = directionalCandidates
+    .filter((c) => c.distance > htfDemoteDist)
+    .slice(0, 4)
+    .map((c) => {
+      const prob10m = computeBrownianTouchProbability(c.distance, 10, effectiveAtr15m);
+      return {
+        name: c.name,
+        price: Math.round(c.price * 100) / 100,
+        distancePts: Math.round(c.distance * 100) / 100,
+        hitProb10m: prob10m,
+        badge: `Distant HTF Pivot (${c.distance.toFixed(0)} pts) — ${(prob10m * 100).toFixed(0)}% 10m Hit Prob`
+      };
+    })
+    .sort((a, b) => a.distancePts - b.distancePts);
+
+  let killSwitchPrice = entryZone.mid;
+  let killSwitchMessage = `1m MSS Kill-Switch at ${killSwitchPrice.toFixed(2)}. If up >= 0.8R and an opposing 1m candle closes across entry, flatten immediately.`;
+  if (propProfile?.drawdownMode === "INTRADAY_UNREALIZED") {
+    killSwitchPrice =
+      direction === "LONG"
+        ? Math.round((entryZone.mid + 0.3 * stopPts) * 100) / 100
+        : Math.round((entryZone.mid - 0.3 * stopPts) * 100) / 100;
+    killSwitchMessage = `1m MSS Kill-Switch at ${killSwitchPrice.toFixed(2)}. Locks +0.3R in Intraday Unrealized trailing mode once trade advances.`;
+  }
+
+  const riskPlan = computeDetailedRiskPlan({
+    entryPrice: entryZone.mid,
+    stopPrice: stopLoss,
+    targetPrice: tp1.price,
+    instrument: "MNQ",
+    propProfile
+  });
+
+  const marketPaused = !sessionInfo.isMarketOpen;
+  const blockedByChopOrGate =
+    marketPaused ||
+    layer1?.allowTrading === false ||
+    layer1?.sizeMultiplier === 0 ||
+    (!isSweepMssReversal && layer2?.direction === "NEUTRAL");
+
+  let status: LTFTradeCard["status"] = isSweepMssReversal
+    ? "ARMED_SWEEP_REVERSAL"
+    : antiChaseWarning || blockedByChopOrGate || riskPlan.suggestedContracts === 0
+    ? "STAND_ASIDE"
+    : "ARMED_RETRACE";
+
+  return {
+    status,
+    archetype,
+    direction,
+    entryZone,
+    stopLoss,
+    stopPts,
+    antiChaseWarning,
+    antiChaseMessage:
+      antiChaseMessage ??
+      (marketPaused
+        ? `CME ${sessionInfo.activeSessionLabel} — waiting for market open.`
+        : blockedByChopOrGate
+        ? "Signals are split/choppy — wait for a clean 1m Sweep + MSS reversal or directional alignment."
+        : undefined),
+    tp1,
+    tp2,
+    htfDemotedLevels,
+    killSwitchPrice,
+    killSwitchMessage,
+    contracts: riskPlan.suggestedContracts,
+    contractSplitDirective: riskPlan.contractSplitDirective,
+    netRR: riskPlan.netRR,
+    netTargetDollars: riskPlan.netTargetDollars,
+    netRiskDollars: riskPlan.netRiskDollars,
+    atr1mPts: atr1m,
+    sessionLabel: sessionInfo.activeSessionLabel,
+    executionMode: "ALL_DAY_INTRADAY",
+    fvgZone,
+    propProfile,
+    phantomDrawdownWarning: riskPlan.phantomDrawdownWarning,
+    consistencyCapWarning: riskPlan.consistencyCapWarning,
+    newsBlackoutWarning: blackoutCheck.hasBlackoutAlarm ? blackoutCheck.alarmMessage : undefined
+  };
+}
+
+/**
+ * Evaluates real-time 1-minute execution context:
+ * - 09:30–10:00 ET: Opening Bell protocol (09:30–09:33 observation lock + ORH_3m/ORL_3m retrace & sweep).
+ * - All other sessions: Rolling session-aware 1m intraday setup engine (NY AM, Lunch, PM, London, Asia).
  */
 export function evaluateLTFExecution(params: EvaluateLTFExecutionParams): LTFTradeCard {
   const {
@@ -196,25 +607,52 @@ export function evaluateLTFExecution(params: EvaluateLTFExecutionParams): LTFTra
 
   const safeAtrOpen15m = atrOpen15m > 0 ? atrOpen15m : (metrics.atrOpen15m || 30.0);
 
-  // 1. Isolate 1m bars from 09:30 AM ET onward
+  // Resolve current ET time from forcedTimeET, latest 1m bar, or live ET clock
+  let curHour: number;
+  let curMinute: number;
+  if (forcedTimeET) {
+    curHour = forcedTimeET.hour;
+    curMinute = forcedTimeET.minute;
+  } else if (m1Bars.length > 0) {
+    const lastBarET = getBarETParts(m1Bars[m1Bars.length - 1].timestamp);
+    curHour = lastBarET.hour;
+    curMinute = lastBarET.minute;
+  } else {
+    const nowET = getETParts(new Date());
+    curHour = nowET.hour;
+    curMinute = nowET.minute;
+  }
+  const curTotalMins = curHour * 60 + curMinute;
+
+  // Check Tier 1 News Blackout
+  const blackoutCheck = checkTier1NewsBlackout(
+    events,
+    new Date(),
+    propProfile?.newsBlackoutMinutes ?? 2
+  );
+
+  // Route outside 09:30–10:00 ET to the all-day rolling 1m intraday setup engine
+  const isOpeningBellWindow = curTotalMins >= 9 * 60 + 30 && curTotalMins <= 10 * 60;
+  if (!isOpeningBellWindow) {
+    return evaluateAllDay1mExecution({
+      m1Bars,
+      currentPrice,
+      atrOpen15m: safeAtrOpen15m,
+      metrics,
+      layer1,
+      layer2,
+      keyLevels,
+      propProfile,
+      blackoutCheck
+    });
+  }
+
+  // 1. Isolate 1m bars from 09:30–10:00 AM ET
   const rthBars = m1Bars.filter((b) => {
     const et = getBarETParts(b.timestamp);
     const mins = et.hour * 60 + et.minute;
     return mins >= 9 * 60 + 30 && mins <= 10 * 60;
   });
-
-  // Resolve current ET time
-  let curHour = 9;
-  let curMinute = 34;
-  if (forcedTimeET) {
-    curHour = forcedTimeET.hour;
-    curMinute = forcedTimeET.minute;
-  } else if (rthBars.length > 0) {
-    const lastBarET = getBarETParts(rthBars[rthBars.length - 1].timestamp);
-    curHour = lastBarET.hour;
-    curMinute = lastBarET.minute;
-  }
-  const curTotalMins = curHour * 60 + curMinute;
 
   // 2. Compute 09:30–09:33 ET 3-minute Opening Range (ORH_3m, ORL_3m)
   const bars930to933 = rthBars.filter((b) => {
@@ -231,13 +669,6 @@ export function evaluateLTFExecution(params: EvaluateLTFExecutionParams): LTFTra
     orl3m = Math.min(...bars930to933.map((b) => b.low));
     initialImpulseRange = Math.max(5, orh3m - orl3m);
   }
-
-  // Check Tier 1 News Blackout
-  const blackoutCheck = checkTier1NewsBlackout(
-    events,
-    new Date(),
-    propProfile?.newsBlackoutMinutes ?? 2
-  );
 
   // Default direction determination from Layer 2 / HTF impulse
   let direction: "LONG" | "SHORT" = "SHORT";

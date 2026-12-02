@@ -75,6 +75,8 @@ export interface FootprintSummary {
   bars: CandleFootprintData[];
   sessionCvd: number;
   rthCvd: number;
+  m1DeltaLast5?: number;
+  m1FlowBias?: "BUYING_PRESSURE" | "SELLING_PRESSURE" | "BALANCED";
   disclaimer: string;
   hasNativeAggressorSide?: boolean;
   lastUpdated: string;
@@ -571,6 +573,10 @@ export interface LTFTradeCard {
   orh3m?: number;
   orl3m?: number;
   initialImpulseRange?: number;
+  atr1mPts?: number;
+  sessionLabel?: string;
+  executionMode?: "OPEN_WINDOW_930_1000" | "ALL_DAY_INTRADAY";
+  fvgZone?: { low: number; high: number } | null;
   propProfile?: PropProfile;
   phantomDrawdownWarning?: string;
   consistencyCapWarning?: string;

@@ -7,10 +7,12 @@ export interface MacroDataResult {
   volatilitySurface?: VolatilitySurface;
   macroRegime?: MacroRegimeState;
   qqqProxyQuote?: MarketQuote;
+  nq5mBars?: OHLCVBar[];
   esData?: {
     quote: MarketQuote;
     dailyBars: OHLCVBar[];
     intradayBars: OHLCVBar[];
+    intraday5mBars?: OHLCVBar[];
   };
   megaCaps: Array<{
     symbol: string;
@@ -25,7 +27,7 @@ export interface MacroDataResult {
   };
 }
 
-export type ChartInterval = "1m" | "5m" | "15m" | "1h" | "4h";
+export type ChartInterval = "1m" | "3m" | "5m" | "15m" | "1h" | "4h";
 
 export interface MarketDataProvider {
   readonly name: string;

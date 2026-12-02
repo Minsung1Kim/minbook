@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   evaluateLTFExecution,
   computeBrownianTouchProbability,
+  computeRolling1mAtr,
+  detectLatest1mFvg,
   normalCdf
 } from "../lib/execution/ltfExecution";
 import { computeDetailedRiskPlan } from "../lib/risk/sizing";
@@ -337,6 +339,74 @@ describe("Sprint 2: Lower-Timeframe (1m) Trade Card & Prop-Firm Risk Engine", ()
       const nowAt915 = new Date("2026-11-24T14:15:00Z"); // 09:15 AM ET
       const safeResult = checkTier1NewsBlackout([cpiEvent], nowAt915, 2);
       expect(safeResult.hasBlackoutAlarm).toBe(false);
+    });
+  });
+
+  describe("All-Day Intraday 1m Execution Engine (Outside 09:30–10:00 ET)", () => {
+    it("evaluates NY PM / Globex 1m bars with rolling 1m ATR, 1m FVG detection, and sweep+MSS setup", () => {
+      // 15 trailing 1m bars around 14:15 ET (19:15 UTC) sweeping ONL (26300) then displacing up with a 1m FVG
+      const pmStartMs = Date.parse("2026-11-24T19:00:00Z");
+      const pmBars: OHLCVBar[] = [];
+      for (let i = 0; i < 12; i++) {
+        const base = 26325 - i * 1.5;
+        pmBars.push({
+          timestamp: new Date(pmStartMs + i * 60_000).toISOString(),
+          open: base,
+          high: base + 4,
+          low: base - 3,
+          close: base - 1,
+          volume: 900
+        });
+      }
+      // Bar 12: Sweeps ONL (26300) down to 26294
+      pmBars.push({
+        timestamp: new Date(pmStartMs + 12 * 60_000).toISOString(),
+        open: 26306,
+        high: 26308,
+        low: 26294,
+        close: 26298,
+        volume: 1800
+      });
+      // Bar 13: Bullish MSS reclaim close back above ONL (26300) -> 26312
+      pmBars.push({
+        timestamp: new Date(pmStartMs + 13 * 60_000).toISOString(),
+        open: 26298,
+        high: 26314,
+        low: 26297,
+        close: 26312,
+        volume: 2100
+      });
+      // Bar 14: Follow-through leaving bullish 1m FVG (26308 .. 26311)
+      pmBars.push({
+        timestamp: new Date(pmStartMs + 14 * 60_000).toISOString(),
+        open: 26312,
+        high: 26322,
+        low: 26311,
+        close: 26320,
+        volume: 1500
+      });
+
+      expect(computeRolling1mAtr(pmBars, 14)).toBeGreaterThan(5);
+      const fvg = detectLatest1mFvg(pmBars, "LONG");
+      expect(fvg).toEqual({ low: 26308, high: 26311 });
+
+      const card = evaluateLTFExecution({
+        m1Bars: pmBars,
+        currentPrice: 26320,
+        atrOpen15m: 35,
+        metrics: mockMetrics,
+        layer1,
+        layer2: { ...layer2, direction: "BULLISH", verdict: "CONTINUATION FAVORED (BULLISH)" },
+        propProfile: PROP_PRESETS.Topstep_EOD,
+        forcedTimeET: { hour: 14, minute: 15 }
+      });
+
+      expect(card.executionMode).toBe("ALL_DAY_INTRADAY");
+      expect(card.atr1mPts).toBeGreaterThan(5);
+      expect(card.archetype).toBe("SWEEP_MSS_REVERSAL");
+      expect(card.direction).toBe("LONG");
+      expect(card.status).toBe("ARMED_SWEEP_REVERSAL");
+      expect(card.stopLoss).toBeLessThan(26294);
     });
   });
 });

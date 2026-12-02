@@ -146,6 +146,370 @@ export interface SMTInputData {
   quote?: { price: number };
   dailyBars?: OHLCVBar[];
   intradayBars?: OHLCVBar[];
+  intraday5mBars?: OHLCVBar[];
+}
+
+interface AlignedSMTSlice {
+  timeSec: number;
+  nqHigh: number;
+  nqLow: number;
+  nqClose: number;
+  esHigh: number;
+  esLow: number;
+  esClose: number;
+}
+
+function alignNQAndESBars(
+  nqBars: OHLCVBar[],
+  esBars: OHLCVBar[],
+  bucketSec: number
+): AlignedSMTSlice[] {
+  const bucketize = (bars: OHLCVBar[]) => {
+    const map = new Map<number, { high: number; low: number; close: number }>();
+    for (const b of bars) {
+      const ms = Date.parse(b.timestamp);
+      if (!Number.isFinite(ms)) continue;
+      const sec = Math.floor(Math.floor(ms / 1000) / bucketSec) * bucketSec;
+      const cur = map.get(sec);
+      if (!cur) {
+        map.set(sec, { high: b.high, low: b.low, close: b.close });
+      } else {
+        cur.high = Math.max(cur.high, b.high);
+        cur.low = Math.min(cur.low, b.low);
+        cur.close = b.close;
+      }
+    }
+    return map;
+  };
+
+  const nqMap = bucketize(nqBars);
+  const esMap = bucketize(esBars);
+  const commonTimes = Array.from(nqMap.keys())
+    .filter((t) => esMap.has(t))
+    .sort((a, b) => a - b);
+
+  return commonTimes.map((timeSec) => {
+    const nq = nqMap.get(timeSec)!;
+    const es = esMap.get(timeSec)!;
+    return {
+      timeSec,
+      nqHigh: nq.high,
+      nqLow: nq.low,
+      nqClose: nq.close,
+      esHigh: es.high,
+      esLow: es.low,
+      esClose: es.close
+    };
+  });
+}
+
+/**
+ * Detects ICT / Smart Money Technique (SMT) swing-pivot divergence across aligned NQ and ES bars:
+ * - Bullish SMT (at lows): P1 low -> bounce -> P2 where one index prints Lower Low and the other prints Higher Low.
+ * - Bearish SMT (at highs): P1 high -> pullback -> P2 where one index prints Higher High and the other prints Lower High.
+ */
+export function detectSwingPivotSMT(
+  nqBars: OHLCVBar[],
+  esBars: OHLCVBar[],
+  currentNqPrice: number,
+  currentEsPrice: number,
+  bucketSec: number = 300
+): SMTDivergence | null {
+  const alignedAll = alignNQAndESBars(nqBars, esBars, bucketSec);
+  const aligned = alignedAll.slice(-48);
+  if (aligned.length < 7) return null;
+
+  const avgNqRange = Math.max(
+    2,
+    aligned.reduce((s, b) => s + (b.nqHigh - b.nqLow), 0) / aligned.length
+  );
+  const avgEsRange = Math.max(
+    0.5,
+    aligned.reduce((s, b) => s + (b.esHigh - b.esLow), 0) / aligned.length
+  );
+
+  // Helper to read local extrema in [idx - 1, idx + 1] so ±1 bar timing jitter between NQ/ES matches cleanly
+  const localLowNq = (idx: number) => {
+    let bestIdx = idx;
+    let bestVal = aligned[idx].nqLow;
+    for (let j = Math.max(0, idx - 1); j <= Math.min(aligned.length - 1, idx + 1); j++) {
+      if (aligned[j].nqLow < bestVal) {
+        bestVal = aligned[j].nqLow;
+        bestIdx = j;
+      }
+    }
+    return { idx: bestIdx, price: bestVal, timeSec: aligned[bestIdx].timeSec };
+  };
+  const localLowEs = (idx: number) => {
+    let bestVal = aligned[idx].esLow;
+    for (let j = Math.max(0, idx - 1); j <= Math.min(aligned.length - 1, idx + 1); j++) {
+      if (aligned[j].esLow < bestVal) bestVal = aligned[j].esLow;
+    }
+    return bestVal;
+  };
+  const localHighNq = (idx: number) => {
+    let bestIdx = idx;
+    let bestVal = aligned[idx].nqHigh;
+    for (let j = Math.max(0, idx - 1); j <= Math.min(aligned.length - 1, idx + 1); j++) {
+      if (aligned[j].nqHigh > bestVal) {
+        bestVal = aligned[j].nqHigh;
+        bestIdx = j;
+      }
+    }
+    return { idx: bestIdx, price: bestVal, timeSec: aligned[bestIdx].timeSec };
+  };
+  const localHighEs = (idx: number) => {
+    let bestVal = aligned[idx].esHigh;
+    for (let j = Math.max(0, idx - 1); j <= Math.min(aligned.length - 1, idx + 1); j++) {
+      if (aligned[j].esHigh > bestVal) bestVal = aligned[j].esHigh;
+    }
+    return bestVal;
+  };
+
+  // Detect fractal swing pivots (2 bars left, 1 bar right confirmation)
+  const lowPivots: number[] = [];
+  const highPivots: number[] = [];
+  for (let i = 2; i <= aligned.length - 2; i++) {
+    const isNqLow =
+      aligned[i].nqLow <= aligned[i - 1].nqLow &&
+      aligned[i].nqLow <= aligned[i - 2].nqLow &&
+      aligned[i].nqLow < aligned[i + 1].nqLow;
+    const isEsLow =
+      aligned[i].esLow <= aligned[i - 1].esLow &&
+      aligned[i].esLow <= aligned[i - 2].esLow &&
+      aligned[i].esLow < aligned[i + 1].esLow;
+    if (isNqLow || isEsLow) {
+      if (lowPivots.length === 0 || i - lowPivots[lowPivots.length - 1] >= 2) {
+        lowPivots.push(i);
+      }
+    }
+
+    const isNqHigh =
+      aligned[i].nqHigh >= aligned[i - 1].nqHigh &&
+      aligned[i].nqHigh >= aligned[i - 2].nqHigh &&
+      aligned[i].nqHigh > aligned[i + 1].nqHigh;
+    const isEsHigh =
+      aligned[i].esHigh >= aligned[i - 1].esHigh &&
+      aligned[i].esHigh >= aligned[i - 2].esHigh &&
+      aligned[i].esHigh > aligned[i + 1].esHigh;
+    if (isNqHigh || isEsHigh) {
+      if (highPivots.length === 0 || i - highPivots[highPivots.length - 1] >= 2) {
+        highPivots.push(i);
+      }
+    }
+  }
+
+  let bestBull: { smt: SMTDivergence; p2Idx: number } | null = null;
+  if (lowPivots.length >= 2) {
+    // Check recent P2 pivots (from newest backward) against prior P1 pivots
+    for (let b = lowPivots.length - 1; b >= 1; b--) {
+      const i2 = lowPivots[b];
+      if (aligned.length - 1 - i2 > 18) break; // only surface active recent SMTs
+      const nq2 = localLowNq(i2);
+      const es2 = localLowEs(i2);
+
+      for (let a = b - 1; a >= 0; a--) {
+        const i1 = lowPivots[a];
+        if (i2 - i1 < 3) continue;
+        const nq1 = localLowNq(i1);
+        const es1 = localLowEs(i1);
+        if (nq2.timeSec <= nq1.timeSec) continue;
+
+        // Require meaningful intervening bounce between P1 and P2
+        let midNqHigh = -Infinity;
+        let midEsHigh = -Infinity;
+        for (let k = i1 + 1; k < i2; k++) {
+          if (aligned[k].nqHigh > midNqHigh) midNqHigh = aligned[k].nqHigh;
+          if (aligned[k].esHigh > midEsHigh) midEsHigh = aligned[k].esHigh;
+        }
+        if (
+          midNqHigh <= Math.max(nq1.price, nq2.price) + 0.4 * avgNqRange ||
+          midEsHigh <= Math.max(es1, es2) + 0.4 * avgEsRange
+        ) {
+          continue;
+        }
+
+        // Check neither index broke BOTH swing lows together after P2 (invalidation)
+        const postBars = aligned.slice(i2 + 1);
+        const nqPostBreak = postBars.some((x) => x.nqLow < Math.min(nq1.price, nq2.price) - 1);
+        const esPostBreak = postBars.some((x) => x.esLow < Math.min(es1, es2) - 0.25);
+        if (nqPostBreak && esPostBreak) continue;
+
+        const nqLL = nq2.price < nq1.price - 0.5;
+        const esHL = es2 > es1 + 0.25;
+        const esLL = es2 < es1 - 0.25;
+        const nqHL = nq2.price > nq1.price + 0.5;
+
+        if (nqLL && esHL) {
+          bestBull = {
+            p2Idx: i2,
+            smt: {
+              hasDivergence: true,
+              divergenceType: "BULLISH_SMT (NQ SWEPT LOW, ES HELD)",
+              direction: "BULLISH",
+              leadingAsset: "ES",
+              sweptAsset: "NQ",
+              nqPrice: Math.round(currentNqPrice * 100) / 100,
+              esPrice: Math.round(currentEsPrice * 100) / 100,
+              nqHigh: Math.round(midNqHigh * 100) / 100,
+              nqLow: Math.round(nq2.price * 100) / 100,
+              esHigh: Math.round(midEsHigh * 100) / 100,
+              esLow: Math.round(es2 * 100) / 100,
+              nqMadeNewLow: true,
+              esMadeNewLow: false,
+              nqSwingPoints: [
+                { timeSec: nq1.timeSec, price: Math.round(nq1.price * 100) / 100, label: "Low" },
+                { timeSec: nq2.timeSec, price: Math.round(nq2.price * 100) / 100, label: "Lower Low" }
+              ],
+              notes: `NQ printed a Lower Low (${nq2.price.toFixed(2)} < ${nq1.price.toFixed(2)}) while ES held a Higher Low (${es2.toFixed(2)} > ${es1.toFixed(2)}). Classic Bullish SMT accumulation.`,
+              institutionalMechanism:
+                "Sell-side stops were cleared below NQ's prior swing low while ES buyers absorbed selling and held a higher low.",
+              mssTriggerInstruction:
+                "Look for a 1m/5m Market Structure Shift (MSS) displacement above the recent swing high on NQ. Enter LONG on retrace with invalidation below the Lower Low."
+            }
+          };
+          break;
+        } else if (esLL && nqHL) {
+          bestBull = {
+            p2Idx: i2,
+            smt: {
+              hasDivergence: true,
+              divergenceType: "BULLISH_SMT (ES SWEPT LOW, NQ HELD)",
+              direction: "BULLISH",
+              leadingAsset: "NQ",
+              sweptAsset: "ES",
+              nqPrice: Math.round(currentNqPrice * 100) / 100,
+              esPrice: Math.round(currentEsPrice * 100) / 100,
+              nqHigh: Math.round(midNqHigh * 100) / 100,
+              nqLow: Math.round(nq2.price * 100) / 100,
+              esHigh: Math.round(midEsHigh * 100) / 100,
+              esLow: Math.round(es2 * 100) / 100,
+              nqMadeNewLow: false,
+              esMadeNewLow: true,
+              nqSwingPoints: [
+                { timeSec: nq1.timeSec, price: Math.round(nq1.price * 100) / 100, label: "Low" },
+                { timeSec: nq2.timeSec, price: Math.round(nq2.price * 100) / 100, label: "Higher Low" }
+              ],
+              notes: `ES printed a Lower Low (${es2.toFixed(2)} < ${es1.toFixed(2)}) while NQ held a Higher Low (${nq2.price.toFixed(2)} > ${nq1.price.toFixed(2)}). Relative Nasdaq strength.`,
+              institutionalMechanism:
+                "ES swept prior swing sell stops while large-cap tech (NQ) held structure and refused to make a lower low.",
+              mssTriggerInstruction:
+                "Wait for ES to reclaim its swept low and NQ to displace upward on 1m/5m. Enter LONG on NQ (stronger asset)."
+            }
+          };
+          break;
+        }
+      }
+      if (bestBull) break;
+    }
+  }
+
+  let bestBear: { smt: SMTDivergence; p2Idx: number } | null = null;
+  if (highPivots.length >= 2) {
+    for (let b = highPivots.length - 1; b >= 1; b--) {
+      const i2 = highPivots[b];
+      if (aligned.length - 1 - i2 > 18) break;
+      const nq2 = localHighNq(i2);
+      const es2 = localHighEs(i2);
+
+      for (let a = b - 1; a >= 0; a--) {
+        const i1 = highPivots[a];
+        if (i2 - i1 < 3) continue;
+        const nq1 = localHighNq(i1);
+        const es1 = localHighEs(i1);
+        if (nq2.timeSec <= nq1.timeSec) continue;
+
+        let midNqLow = Infinity;
+        let midEsLow = Infinity;
+        for (let k = i1 + 1; k < i2; k++) {
+          if (aligned[k].nqLow < midNqLow) midNqLow = aligned[k].nqLow;
+          if (aligned[k].esLow < midEsLow) midEsLow = aligned[k].esLow;
+        }
+        if (
+          midNqLow >= Math.min(nq1.price, nq2.price) - 0.4 * avgNqRange ||
+          midEsLow >= Math.min(es1, es2) - 0.4 * avgEsRange
+        ) {
+          continue;
+        }
+
+        const postBars = aligned.slice(i2 + 1);
+        const nqPostBreak = postBars.some((x) => x.nqHigh > Math.max(nq1.price, nq2.price) + 1);
+        const esPostBreak = postBars.some((x) => x.esHigh > Math.max(es1, es2) + 0.25);
+        if (nqPostBreak && esPostBreak) continue;
+
+        const nqHH = nq2.price > nq1.price + 0.5;
+        const esLH = es2 < es1 - 0.25;
+        const esHH = es2 > es1 + 0.25;
+        const nqLH = nq2.price < nq1.price - 0.5;
+
+        if (nqHH && esLH) {
+          bestBear = {
+            p2Idx: i2,
+            smt: {
+              hasDivergence: true,
+              divergenceType: "BEARISH_SMT (NQ SWEPT HIGH, ES HELD)",
+              direction: "BEARISH",
+              leadingAsset: "ES",
+              sweptAsset: "NQ",
+              nqPrice: Math.round(currentNqPrice * 100) / 100,
+              esPrice: Math.round(currentEsPrice * 100) / 100,
+              nqHigh: Math.round(nq2.price * 100) / 100,
+              nqLow: Math.round(midNqLow * 100) / 100,
+              esHigh: Math.round(es2 * 100) / 100,
+              esLow: Math.round(midEsLow * 100) / 100,
+              nqMadeNewHigh: true,
+              esMadeNewHigh: false,
+              nqSwingPoints: [
+                { timeSec: nq1.timeSec, price: Math.round(nq1.price * 100) / 100, label: "High" },
+                { timeSec: nq2.timeSec, price: Math.round(nq2.price * 100) / 100, label: "Higher High" }
+              ],
+              notes: `NQ printed a Higher High (${nq2.price.toFixed(2)} > ${nq1.price.toFixed(2)}) while ES stalled at a Lower High (${es2.toFixed(2)} < ${es1.toFixed(2)}). Bearish distribution SMT.`,
+              institutionalMechanism:
+                "NQ swept buy stops above prior swing high while ES failed to confirm and printed a lower high.",
+              mssTriggerInstruction:
+                "Look for a 1m/5m bearish MSS displacement downward on NQ. Enter SHORT on retrace with invalidation above the Higher High."
+            }
+          };
+          break;
+        } else if (esHH && nqLH) {
+          bestBear = {
+            p2Idx: i2,
+            smt: {
+              hasDivergence: true,
+              divergenceType: "BEARISH_SMT (ES SWEPT HIGH, NQ HELD)",
+              direction: "BEARISH",
+              leadingAsset: "NQ",
+              sweptAsset: "ES",
+              nqPrice: Math.round(currentNqPrice * 100) / 100,
+              esPrice: Math.round(currentEsPrice * 100) / 100,
+              nqHigh: Math.round(nq2.price * 100) / 100,
+              nqLow: Math.round(midNqLow * 100) / 100,
+              esHigh: Math.round(es2 * 100) / 100,
+              esLow: Math.round(midEsLow * 100) / 100,
+              nqMadeNewHigh: false,
+              esMadeNewHigh: true,
+              nqSwingPoints: [
+                { timeSec: nq1.timeSec, price: Math.round(nq1.price * 100) / 100, label: "High" },
+                { timeSec: nq2.timeSec, price: Math.round(nq2.price * 100) / 100, label: "Lower High" }
+              ],
+              notes: `ES printed a Higher High (${es2.toFixed(2)} > ${es1.toFixed(2)}) while NQ lagged at a Lower High (${nq2.price.toFixed(2)} < ${nq1.price.toFixed(2)}). Relative Nasdaq weakness.`,
+              institutionalMechanism:
+                "ES ran overhead liquidity while tech (NQ) distributed at a lower high.",
+              mssTriggerInstruction:
+                "Watch NQ break 1m/5m swing low structure (MSS). Enter SHORT on NQ (weaker asset)."
+            }
+          };
+          break;
+        }
+      }
+      if (bestBear) break;
+    }
+  }
+
+  if (bestBull && bestBear) {
+    return bestBull.p2Idx >= bestBear.p2Idx ? bestBull.smt : bestBear.smt;
+  }
+  return bestBull?.smt ?? bestBear?.smt ?? null;
 }
 
 export function getBarDateET(timestamp: string): string {
@@ -352,7 +716,8 @@ export function computeSessionLevels(
   ivPct: number = 24.0,
   esData?: SMTInputData,
   targetDateInput?: string,
-  nowInput?: Date
+  nowInput?: Date,
+  nq5mBars?: OHLCVBar[]
 ): { sessionMetrics: SessionMetrics; keyLevels: KeyLevel[] } {
   // Resolve CME session clock context
   const sessionInfo = getCMESessionInfo(nowInput);
@@ -600,6 +965,7 @@ export function computeSessionLevels(
   else if (currentPrice < onMid - 10) openingLocation = "INSIDE_LOWER_GLOBEX";
 
   // 7. Cross-Index SMT Divergence (NQ vs ES)
+  // Prefer multi-bar swing-pivot SMT (5m first for intraday precision, then 15m), with live ONH/ONL sweep fallback
   let smtDivergence: SMTDivergence | undefined;
   if (esData && esData.intradayBars && esData.intradayBars.length > 0) {
     const esBars = esData.intradayBars.slice(-48);
@@ -609,12 +975,24 @@ export function computeSessionLevels(
     const esOnl = esLows.length > 0 ? Math.min(...esLows) : 0;
     const esPrice = esData.quote?.price || (esBars.length > 0 ? esBars[esBars.length - 1].close : 0);
 
+    const pivotSmt5m =
+      nq5mBars && nq5mBars.length >= 7 && esData.intraday5mBars && esData.intraday5mBars.length >= 7
+        ? detectSwingPivotSMT(nq5mBars, esData.intraday5mBars, currentPrice, esPrice, 300)
+        : null;
+    const pivotSmt15m =
+      !pivotSmt5m && intradayBars.length >= 7 && esData.intradayBars.length >= 7
+        ? detectSwingPivotSMT(intradayBars, esData.intradayBars, currentPrice, esPrice, 900)
+        : null;
+    const pivotSmt = pivotSmt5m ?? pivotSmt15m;
+
     const nqSweptHigh = currentPrice > onh;
     const nqSweptLow = currentPrice < onl;
     const esSweptHigh = esPrice > esOnh;
     const esSweptLow = esPrice < esOnl;
 
-    if (nqSweptLow && !esSweptLow && esPrice > 0) {
+    if (pivotSmt) {
+      smtDivergence = pivotSmt;
+    } else if (nqSweptLow && !esSweptLow && esPrice > 0) {
       smtDivergence = {
         hasDivergence: true,
         divergenceType: "BULLISH_SMT (NQ SWEPT LOW, ES HELD)",

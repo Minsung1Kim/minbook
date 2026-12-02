@@ -25,6 +25,41 @@ interface CacheEntry<T> {
   cachedAt: number;
 }
 
+export function aggregate1mTo3mBars(bars: OHLCVBar[]): OHLCVBar[] {
+  if (bars.length === 0) return [];
+  const sorted = [...bars].sort(
+    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+  );
+
+  const buckets = new Map<number, OHLCVBar>();
+  const orderedKeys: number[] = [];
+
+  for (const bar of sorted) {
+    const ms = new Date(bar.timestamp).getTime();
+    if (!Number.isFinite(ms)) continue;
+    const bucketSec = Math.floor(Math.floor(ms / 1000) / 180) * 180;
+    const existing = buckets.get(bucketSec);
+    if (!existing) {
+      orderedKeys.push(bucketSec);
+      buckets.set(bucketSec, {
+        timestamp: new Date(bucketSec * 1000).toISOString(),
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        close: bar.close,
+        volume: bar.volume ?? 0
+      });
+    } else {
+      existing.high = Math.max(existing.high, bar.high);
+      existing.low = Math.min(existing.low, bar.low);
+      existing.close = bar.close;
+      existing.volume += bar.volume ?? 0;
+    }
+  }
+
+  return orderedKeys.map((k) => buckets.get(k)!);
+}
+
 export function aggregate1hTo4hBars(bars: OHLCVBar[]): OHLCVBar[] {
   if (bars.length === 0) return [];
   const sorted = [...bars].sort(
@@ -234,14 +269,19 @@ export class YahooFinanceProvider implements MarketDataProvider {
     const cacheKey = `intraday_${yfSymbol}_${interval}`;
     const cached = this.chartCache.get(cacheKey);
 
-    const ttlMs = interval === "1h" || interval === "4h" ? 60000 : 20000;
+    const ttlMs =
+      interval === "1m" || interval === "3m"
+        ? 5000
+        : interval === "1h" || interval === "4h"
+        ? 60000
+        : 12000;
     if (cached && Date.now() - cached.cachedAt < ttlMs) {
       return cached.data;
     }
 
     try {
       const lookbackDays =
-        interval === "1m"
+        interval === "1m" || interval === "3m"
           ? 2
           : interval === "5m"
           ? 4
@@ -250,7 +290,7 @@ export class YahooFinanceProvider implements MarketDataProvider {
           : interval === "4h"
           ? 45
           : 5;
-      const yfInterval = interval === "4h" ? "1h" : interval;
+      const yfInterval = interval === "4h" ? "1h" : interval === "3m" ? "1m" : interval;
       const period1 = new Date(Date.now() - lookbackDays * 24 * 3600 * 1000);
       let rawBars: OHLCVBar[] = await fetchYahooChartBars(
         yfSymbol,
@@ -258,8 +298,7 @@ export class YahooFinanceProvider implements MarketDataProvider {
         yfInterval as "1m" | "5m" | "15m" | "1h"
       );
 
-      // If CME futures intraday chart stalls (common on holidays/extended gaps) while the quote feed is ahead,
-      // bridge missing bars using time-aligned QQQ (for NQ/MNQ) or SPY (for ES) extended-hours bars.
+      // Bridge stalled CME feeds OR delayed RTH 1m–15m bars using time-aligned live QQQ/SPY bars
       const proxySymbol = getFuturesProxySymbol(yfSymbol);
       if (proxySymbol) {
         try {
@@ -268,12 +307,17 @@ export class YahooFinanceProvider implements MarketDataProvider {
           const lastBarMs =
             rawBars.length > 0 ? new Date(rawBars[rawBars.length - 1].timestamp).getTime() : 0;
           const gapMs = futQuoteMs - lastBarMs;
+          const isStalledFeed = rawBars.length === 0 || gapMs > 30 * 60 * 1000;
+          const isDelayedRthTail =
+            (yfInterval === "1m" || yfInterval === "5m" || yfInterval === "15m") &&
+            futQuote.status === "DELAYED" &&
+            Date.now() - lastBarMs > 2 * 60 * 1000;
 
           if (
             Number.isFinite(futQuote.price) &&
             futQuote.price > 0 &&
             Number.isFinite(futQuoteMs) &&
-            (rawBars.length === 0 || gapMs > 30 * 60 * 1000)
+            (isStalledFeed || isDelayedRthTail)
           ) {
             const proxyPeriod1 =
               lastBarMs > 0
@@ -289,32 +333,46 @@ export class YahooFinanceProvider implements MarketDataProvider {
               yfInterval !== "1m"
                 ? fetchYahooChartBars(
                     proxySymbol,
-                    new Date(Math.min(Date.now(), futQuoteMs) - 6 * 3600 * 1000),
+                    new Date(Math.min(Date.now(), Math.max(futQuoteMs, lastBarMs)) - 6 * 3600 * 1000),
                     "1m"
                   ).catch(() => [])
                 : Promise.resolve([] as OHLCVBar[]),
               this.getQuote(proxySymbol).catch(() => null)
             ]);
 
-            const proxyAnchor =
-              findTimeAlignedProxyPrice(proxy1mBars.length > 0 ? proxy1mBars : proxyBars, futQuoteMs) ??
-              findTimeAlignedProxyPrice(proxyBars, futQuoteMs) ??
-              (proxyQuote && Math.abs(new Date(proxyQuote.timestamp).getTime() - futQuoteMs) < 10 * 60 * 1000
-                ? proxyQuote.price
-                : null);
+            const latestProxyBarMs =
+              proxyBars.length > 0 ? new Date(proxyBars[proxyBars.length - 1].timestamp).getTime() : 0;
+            const shouldBridge =
+              isStalledFeed ||
+              (latestProxyBarMs > lastBarMs + 90 * 1000 && latestProxyBarMs - lastBarMs <= 30 * 60 * 1000);
 
-            if (proxyAnchor && proxyAnchor > 0 && proxyBars.length > 0) {
-              const bridged = translateProxyBarsToFutures({
-                futuresBars: rawBars,
-                proxyBars,
-                futuresSpot: futQuote.price,
-                proxyAnchorPrice: proxyAnchor,
-                maxTimestampMs: futQuoteMs,
-                intervalSec:
-                  yfInterval === "1m" ? 60 : yfInterval === "5m" ? 300 : yfInterval === "1h" ? 3600 : 900
-              });
-              if (bridged.bridgedCount > 0) {
-                rawBars = bridged.bars;
+            if (shouldBridge && proxyBars.length > 0) {
+              const anchorTargetMs =
+                !isStalledFeed && lastBarMs > 0 && Math.abs(lastBarMs - futQuoteMs) < 15 * 60 * 1000
+                  ? futQuoteMs
+                  : futQuoteMs;
+              const proxyAnchor =
+                findTimeAlignedProxyPrice(proxy1mBars.length > 0 ? proxy1mBars : proxyBars, anchorTargetMs) ??
+                findTimeAlignedProxyPrice(proxyBars, anchorTargetMs) ??
+                (proxyQuote && Math.abs(new Date(proxyQuote.timestamp).getTime() - anchorTargetMs) < 10 * 60 * 1000
+                  ? proxyQuote.price
+                  : null);
+
+              if (proxyAnchor && proxyAnchor > 0) {
+                const extendingBeyondFutQuote = !isStalledFeed && latestProxyBarMs > futQuoteMs + 90 * 1000;
+                const bridged = translateProxyBarsToFutures({
+                  futuresBars: rawBars,
+                  proxyBars,
+                  futuresSpot: futQuote.price,
+                  proxyAnchorPrice: proxyAnchor,
+                  maxTimestampMs: extendingBeyondFutQuote ? latestProxyBarMs : futQuoteMs,
+                  alignTailToFuturesSpot: !extendingBeyondFutQuote,
+                  intervalSec:
+                    yfInterval === "1m" ? 60 : yfInterval === "5m" ? 300 : yfInterval === "1h" ? 3600 : 900
+                });
+                if (bridged.bridgedCount > 0) {
+                  rawBars = bridged.bars;
+                }
               }
             }
           }
@@ -324,7 +382,12 @@ export class YahooFinanceProvider implements MarketDataProvider {
         }
       }
 
-      const bars = interval === "4h" ? aggregate1hTo4hBars(rawBars) : rawBars;
+      const bars =
+        interval === "4h"
+          ? aggregate1hTo4hBars(rawBars)
+          : interval === "3m"
+          ? aggregate1mTo3mBars(rawBars)
+          : rawBars;
 
       this.chartCache.set(cacheKey, { data: bars, cachedAt: Date.now() });
       return bars;
@@ -407,15 +470,17 @@ export class YahooFinanceProvider implements MarketDataProvider {
     // Fetch ES=F quote and bars for Cross-Index SMT Divergence
     let esData: MacroDataResult["esData"] | undefined;
     try {
-      const [esQuote, esDaily, esIntraday] = await Promise.all([
+      const [esQuote, esDaily, esIntraday, es5m] = await Promise.all([
         this.getQuote("ES=F"),
         this.getDailyBars("ES=F", 5),
-        this.getIntradayBars("ES=F", "15m")
+        this.getIntradayBars("ES=F", "15m"),
+        this.getIntradayBars("ES=F", "5m").catch(() => [])
       ]);
       esData = {
         quote: esQuote,
         dailyBars: esDaily,
-        intradayBars: esIntraday
+        intradayBars: esIntraday,
+        intraday5mBars: es5m
       };
     } catch (e) {
       console.warn("ES=F SMT data fetch error:", e);
@@ -574,6 +639,7 @@ export class YahooFinanceProvider implements MarketDataProvider {
       volatilitySurface,
       macroRegime,
       qqqProxyQuote,
+      nq5mBars: intraday5mBars,
       esData,
       megaCaps: [
         { symbol: "AAPL", name: "Apple", price: 349.08, changePercent: 0.92 },
@@ -744,6 +810,7 @@ export interface TranslateProxyBarsInput {
   proxyAnchorPrice: number;
   maxTimestampMs?: number;
   intervalSec?: number;
+  alignTailToFuturesSpot?: boolean;
 }
 
 /**
@@ -757,7 +824,8 @@ export function translateProxyBarsToFutures({
   futuresSpot,
   proxyAnchorPrice,
   maxTimestampMs,
-  intervalSec = 900
+  intervalSec = 900,
+  alignTailToFuturesSpot = true
 }: TranslateProxyBarsInput): { bars: OHLCVBar[]; bridgedCount: number; ratio: number } {
   if (!Number.isFinite(futuresSpot) || futuresSpot <= 0 || !Number.isFinite(proxyAnchorPrice) || proxyAnchorPrice <= 0) {
     return { bars: futuresBars, bridgedCount: 0, ratio: 0 };
@@ -799,7 +867,7 @@ export function translateProxyBarsToFutures({
   }
 
   // Align the closing candle to the current futures quote price when maxTimestampMs falls in/near the tail bar
-  if (maxTimestampMs !== undefined) {
+  if (alignTailToFuturesSpot && maxTimestampMs !== undefined) {
     const tail = translated[translated.length - 1];
     const tailMs = new Date(tail.timestamp).getTime();
     if (maxTimestampMs - tailMs <= Math.max(intervalSec * 1000, 15 * 60 * 1000)) {

@@ -36,6 +36,7 @@ import {
   hitTestScreenBoxes,
   applyDrawingDragLogical
 } from "./primitives";
+import { RiskBoxPrimitive } from "./RiskBoxPrimitive";
 import { OpenBriefData, KeyLevel, OHLCVBar } from "../../types/market";
 import { useTimezone } from "../../context/TimezoneContext";
 import { SupportedTimezone } from "../../lib/market/timezone";
@@ -73,6 +74,9 @@ export interface MinBookChartProps {
   fullIntradayBars?: OHLCVBar[];
   showReplayOutcome?: boolean;
   onToggleReplayOutcome?: () => void;
+  showRiskBox?: boolean;
+  onToggleRiskBox?: () => void;
+  showSmtSignal?: boolean;
 }
 
 export type OpenPulseChartProps = MinBookChartProps;
@@ -97,6 +101,7 @@ interface ActiveLayers {
   gex: boolean;
   footprint: boolean;
   smt: boolean;
+  riskBox: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -236,6 +241,105 @@ export function computeCumulativeVWAP(
   return result.sort((a, b) => (a.time as number) - (b.time as number));
 }
 
+export function computeCumulativeVWAPBands(
+  bars: OHLCVBar[],
+  isTwap: boolean
+): { vwap: LineData<Time>[]; upper1Sd: LineData<Time>[]; lower1Sd: LineData<Time>[] } {
+  if (bars.length === 0) return { vwap: [], upper1Sd: [], lower1Sd: [] };
+
+  const sorted = [...bars].sort(
+    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+  );
+
+  let sumPV = 0;
+  let sumP2V = 0;
+  let sumV = 0;
+  let sumPrice = 0;
+  let sumPrice2 = 0;
+  let count = 0;
+  let lastSessionKey = "";
+
+  const map = new Map<number, { vwap: number; upper: number; lower: number }>();
+
+  for (const b of sorted) {
+    const dt = new Date(b.timestamp);
+    const timeSec = Math.floor(dt.getTime() / 1000);
+    if (isNaN(timeSec)) continue;
+
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "numeric",
+      minute: "numeric",
+      hour12: false
+    }).formatToParts(dt);
+    const year = parts.find((p) => p.type === "year")?.value || "";
+    const month = parts.find((p) => p.type === "month")?.value || "";
+    const day = parts.find((p) => p.type === "day")?.value || "";
+    const hour = parseInt(parts.find((p) => p.type === "hour")?.value || "0", 10);
+    const minute = parseInt(parts.find((p) => p.type === "minute")?.value || "0", 10);
+
+    let sessionKey: string;
+    if (hour >= 18) sessionKey = `${year}-${month}-${day}_globex`;
+    else if (hour < 9 || (hour === 9 && minute < 30)) sessionKey = `${year}-${month}-${day}_overnight`;
+    else sessionKey = `${year}-${month}-${day}_rth`;
+
+    if (sessionKey !== lastSessionKey) {
+      sumPV = 0;
+      sumP2V = 0;
+      sumV = 0;
+      sumPrice = 0;
+      sumPrice2 = 0;
+      count = 0;
+      lastSessionKey = sessionKey;
+    }
+
+    const typPrice = (b.high + b.low + b.close) / 3;
+    const vol = typeof b.volume === "number" && b.volume > 0 ? b.volume : 0;
+
+    sumPV += typPrice * vol;
+    sumP2V += typPrice * typPrice * vol;
+    sumV += vol;
+    sumPrice += typPrice;
+    sumPrice2 += typPrice * typPrice;
+    count++;
+
+    const mean = !isTwap && sumV > 0 ? sumPV / sumV : sumPrice / Math.max(count, 1);
+    const secondMoment = !isTwap && sumV > 0 ? sumP2V / sumV : sumPrice2 / Math.max(count, 1);
+    const std = Math.sqrt(Math.max(0, secondMoment - mean * mean));
+
+    map.set(timeSec, {
+      vwap: Math.round(mean * 100) / 100,
+      upper: Math.round((mean + std) * 100) / 100,
+      lower: Math.round((mean - std) * 100) / 100
+    });
+  }
+
+  const times = Array.from(map.keys()).sort((a, b) => a - b);
+  return {
+    vwap: times.map((t) => ({ time: t as UTCTimestamp, value: map.get(t)!.vwap })),
+    upper1Sd: times.map((t) => ({ time: t as UTCTimestamp, value: map.get(t)!.upper })),
+    lower1Sd: times.map((t) => ({ time: t as UTCTimestamp, value: map.get(t)!.lower }))
+  };
+}
+
+function snapTimeToCandleData(candleData: CandlestickData<Time>[], targetSec: number): UTCTimestamp {
+  if (candleData.length === 0) return targetSec as UTCTimestamp;
+  let bestTime = candleData[0].time as number;
+  let bestDiff = Math.abs(bestTime - targetSec);
+  for (const c of candleData) {
+    const t = c.time as number;
+    const diff = Math.abs(t - targetSec);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestTime = t;
+    }
+  }
+  return bestTime as UTCTimestamp;
+}
+
 // ---------------------------------------------------------------------------
 // MinBookChart Component
 // ---------------------------------------------------------------------------
@@ -248,7 +352,10 @@ export default function MinBookChart({
   replayLabel,
   fullIntradayBars,
   showReplayOutcome = false,
-  onToggleReplayOutcome
+  onToggleReplayOutcome,
+  showRiskBox,
+  onToggleRiskBox,
+  showSmtSignal
 }: MinBookChartProps) {
   const { timezone, timezoneCode, config } = useTimezone();
 
@@ -256,6 +363,8 @@ export default function MinBookChart({
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick", Time> | null>(null);
   const vwapSeriesRef = useRef<ISeriesApi<"Line", Time> | null>(null);
+  const vwapUpperSeriesRef = useRef<ISeriesApi<"Line", Time> | null>(null);
+  const vwapLowerSeriesRef = useRef<ISeriesApi<"Line", Time> | null>(null);
   const smtLineSeriesRef = useRef<ISeriesApi<"Line", Time> | null>(null);
   const markersPluginRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
@@ -267,6 +376,7 @@ export default function MinBookChart({
   const verticalPrimitiveRef = useRef<VerticalTimeHighlightPrimitive | null>(null);
   const retraceBoxPrimitiveRef = useRef<HorizontalRetraceZonePrimitive | null>(null);
   const htfGoldenBoxPrimitiveRef = useRef<HorizontalRetraceZonePrimitive | null>(null);
+  const riskBoxPrimitiveRef = useRef<RiskBoxPrimitive | null>(null);
   const userDrawingsPrimitiveRef = useRef<UserDrawingsPrimitive | null>(null);
 
   // User Chart Drawing Tools State (H-Line, Square, Type) & Object Manipulation
@@ -306,11 +416,32 @@ export default function MinBookChart({
     snapshot: ChartDrawing;
   } | null>(null);
 
-  // Timeframe state
-  type ChartTimeframe = "5m" | "15m" | "1h" | "4h";
-  const [timeframe, setTimeframe] = useState<ChartTimeframe>("15m");
+  // Timeframe state (1m-first for active intraday scalping)
+  type ChartTimeframe = "1m" | "3m" | "5m" | "15m" | "1h" | "4h";
+  const [timeframe, setTimeframe] = useState<ChartTimeframe>("1m");
+  const [sessionScope, setSessionScope] = useState<"ETH" | "RTH">("ETH");
   const [loadingTimeframe, setLoadingTimeframe] = useState<boolean>(false);
   const [cachedBarsByTf, setCachedBarsByTf] = useState<Record<string, OHLCVBar[]>>({});
+
+  useEffect(() => {
+    try {
+      const savedTf = localStorage.getItem("minbook_chart_timeframe");
+      if (
+        savedTf === "1m" ||
+        savedTf === "3m" ||
+        savedTf === "5m" ||
+        savedTf === "15m" ||
+        savedTf === "1h" ||
+        savedTf === "4h"
+      ) {
+        setTimeframe(savedTf);
+      }
+      const savedScope = localStorage.getItem("minbook_chart_session_scope");
+      if (savedScope === "ETH" || savedScope === "RTH") {
+        setSessionScope(savedScope);
+      }
+    } catch {}
+  }, []);
 
   // Overlays toggle state - default all to false for clean, non-overwhelming initial view
   const [layers, setLayers] = useState<ActiveLayers>({
@@ -322,8 +453,21 @@ export default function MinBookChart({
     volatility: false,
     gex: false,
     footprint: false,
-    smt: false
+    smt: false,
+    riskBox: false
   });
+
+  useEffect(() => {
+    if (showSmtSignal) {
+      setLayers((prev) => ({ ...prev, smt: true }));
+    }
+  }, [showSmtSignal]);
+
+  useEffect(() => {
+    if (typeof showRiskBox === "boolean") {
+      setLayers((prev) => ({ ...prev, riskBox: showRiskBox }));
+    }
+  }, [showRiskBox]);
 
   // Window minimization states - default HUD to hidden for clean uncluttered chart
   const [isGexMinimized, setIsGexMinimized] = useState<boolean>(true);
@@ -374,24 +518,47 @@ export default function MinBookChart({
 
   // Handle layer toggle
   const toggleLayer = (layer: keyof ActiveLayers) => {
+    if (layer === "riskBox" && onToggleRiskBox) {
+      onToggleRiskBox();
+      return;
+    }
     setLayers((prev) => ({ ...prev, [layer]: !prev[layer] }));
   };
 
   // Fetch or retrieve bars for selected timeframe + instrument (causally sliced when in 12H Replay)
   const activeBars = useMemo(() => {
     const key = `${selectedInstrument}_${timeframe}`;
-    const raw =
+    let raw =
       timeframe === "15m"
         ? showReplayOutcome && fullIntradayBars && fullIntradayBars.length > 0
           ? fullIntradayBars
           : brief.intradayBars || cachedBarsByTf[key] || []
         : cachedBarsByTf[key] || [];
 
+    if (sessionScope === "RTH" && (timeframe === "1m" || timeframe === "3m" || timeframe === "5m")) {
+      const rthOnly = raw.filter((b) => {
+        const dt = new Date(b.timestamp);
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/New_York",
+          hour: "numeric",
+          minute: "numeric",
+          hour12: false
+        }).formatToParts(dt);
+        const h = parseInt(parts.find((p) => p.type === "hour")?.value || "0", 10);
+        const m = parseInt(parts.find((p) => p.type === "minute")?.value || "0", 10);
+        const mins = h * 60 + m;
+        return mins >= 570 && mins <= 960;
+      });
+      if (rthOnly.length >= 10) {
+        raw = rthOnly;
+      }
+    }
+
     if (!replayCutoffMs || showReplayOutcome) {
       return raw;
     }
 
-    if (timeframe === "5m" || timeframe === "15m") {
+    if (timeframe === "1m" || timeframe === "3m" || timeframe === "5m" || timeframe === "15m") {
       return raw.filter((b) => Date.parse(b.timestamp) < replayCutoffMs);
     }
     if (timeframe === "1h") {
@@ -400,6 +567,7 @@ export default function MinBookChart({
     return raw.filter((b) => Date.parse(b.timestamp) + 14400_000 <= replayCutoffMs);
   }, [
     timeframe,
+    sessionScope,
     cachedBarsByTf,
     brief.intradayBars,
     fullIntradayBars,
@@ -449,10 +617,23 @@ export default function MinBookChart({
     }
   }, [timeframe, brief.dataSource.lastUpdated, selectedInstrument, replayCutoffMs, fetchTimeframeBars]);
 
+  // Fast 5-second live bar polling when viewing 1m or 3m charts
+  useEffect(() => {
+    if ((timeframe !== "1m" && timeframe !== "3m") || replayCutoffMs) return;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchTimeframeBars(timeframe, true);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [timeframe, replayCutoffMs, fetchTimeframeBars]);
+
   // Fetch selected timeframe on switcher click
   const handleSelectTimeframe = useCallback(
     async (tf: ChartTimeframe) => {
       setTimeframe(tf);
+      try {
+        localStorage.setItem("minbook_chart_timeframe", tf);
+      } catch {}
       if (tf === "15m" && brief.intradayBars && brief.intradayBars.length > 0) {
         return;
       }
@@ -460,6 +641,16 @@ export default function MinBookChart({
     },
     [brief.intradayBars, fetchTimeframeBars]
   );
+
+  const handleToggleSessionScope = useCallback(() => {
+    setSessionScope((prev) => {
+      const next = prev === "ETH" ? "RTH" : "ETH";
+      try {
+        localStorage.setItem("minbook_chart_session_scope", next);
+      } catch {}
+      return next;
+    });
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Initialize Chart Instance
@@ -586,7 +777,7 @@ export default function MinBookChart({
     });
     candleSeriesRef.current = candleSeries;
 
-    // 2. VWAP Series (v5 API: chart.addSeries(LineSeries, ...))
+    // 2. VWAP Series & ±1σ Bands (v5 API: chart.addSeries(LineSeries, ...))
     const vwapSeries = chart.addSeries(LineSeries, {
       color: "#f59e0b",
       lineWidth: 2,
@@ -597,6 +788,30 @@ export default function MinBookChart({
       title: isTwapMode ? "TWAP" : "VWAP"
     });
     vwapSeriesRef.current = vwapSeries;
+
+    const vwapUpperSeries = chart.addSeries(LineSeries, {
+      color: "rgba(245, 158, 11, 0.45)",
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+      visible: false,
+      title: "VWAP +1σ"
+    });
+    vwapUpperSeriesRef.current = vwapUpperSeries;
+
+    const vwapLowerSeries = chart.addSeries(LineSeries, {
+      color: "rgba(245, 158, 11, 0.45)",
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+      visible: false,
+      title: "VWAP -1σ"
+    });
+    vwapLowerSeriesRef.current = vwapLowerSeries;
 
     // 3. SMT Divergence Line Series (Dotted trendline connecting swing points)
     const smtLine = chart.addSeries(LineSeries, {
@@ -626,6 +841,10 @@ export default function MinBookChart({
     htfGoldenBox.setEnabled(false);
     candleSeries.attachPrimitive(htfGoldenBox);
     htfGoldenBoxPrimitiveRef.current = htfGoldenBox;
+
+    const riskBox = new RiskBoxPrimitive();
+    candleSeries.attachPrimitive(riskBox);
+    riskBoxPrimitiveRef.current = riskBox;
 
     const userDrawingsPrim = new UserDrawingsPrimitive();
     candleSeries.attachPrimitive(userDrawingsPrim);
@@ -709,10 +928,13 @@ export default function MinBookChart({
       }
       candleSeriesRef.current = null;
       vwapSeriesRef.current = null;
+      vwapUpperSeriesRef.current = null;
+      vwapLowerSeriesRef.current = null;
       smtLineSeriesRef.current = null;
       verticalPrimitiveRef.current = null;
       retraceBoxPrimitiveRef.current = null;
       htfGoldenBoxPrimitiveRef.current = null;
+      riskBoxPrimitiveRef.current = null;
       userDrawingsPrimitiveRef.current = null;
       priceLinesRef.current = [];
       userHLineRefs.current = [];
@@ -735,12 +957,16 @@ export default function MinBookChart({
 
     candleSeriesRef.current.setData(candleData);
 
-    // Compute & set VWAP line data
-    const vwapData = computeCumulativeVWAP(activeBars, isTwapMode);
-    vwapSeriesRef.current.setData(vwapData);
+    // Compute & set VWAP + ±1σ band line data
+    const vwapBands = computeCumulativeVWAPBands(activeBars, isTwapMode);
+    vwapSeriesRef.current.setData(vwapBands.vwap);
     vwapSeriesRef.current.applyOptions({
       title: isTwapMode ? "TWAP" : "VWAP"
     });
+    if (vwapUpperSeriesRef.current && vwapLowerSeriesRef.current) {
+      vwapUpperSeriesRef.current.setData(vwapBands.upper1Sd);
+      vwapLowerSeriesRef.current.setData(vwapBands.lower1Sd);
+    }
 
     // Update Latest Bar for Default HUD
     const lastBar = candleData[candleData.length - 1];
@@ -761,7 +987,11 @@ export default function MinBookChart({
     // Update Vertical Highlight Primitive & User Drawings Coordinate Context
     const barTimes = candleData.map((c) => c.time as number);
     const intervalSec =
-      timeframe === "5m"
+      timeframe === "1m"
+        ? 60
+        : timeframe === "3m"
+        ? 180
+        : timeframe === "5m"
         ? 300
         : timeframe === "15m"
         ? 900
@@ -780,8 +1010,8 @@ export default function MinBookChart({
     // Build Markers (v5 API: createSeriesMarkers(series, markers))
     const markers: SeriesMarker<Time>[] = [];
 
-    // 1. Find 09:30 AM ET bar to place Opening Bell Marker (5m / 15m intraday only)
-    if (timeframe === "5m" || timeframe === "15m") {
+    // 1. Find 09:30 AM ET bar to place Opening Bell Marker (1m / 3m / 5m / 15m intraday)
+    if (timeframe === "1m" || timeframe === "3m" || timeframe === "5m" || timeframe === "15m") {
       for (const b of activeBars) {
         const dt = new Date(b.timestamp);
         const parts = new Intl.DateTimeFormat("en-US", {
@@ -805,13 +1035,18 @@ export default function MinBookChart({
       }
     }
 
-    // 2. Free 1m-Derived Footprint & Absorption Markers (intraday 5m / 15m)
-    if (layers.footprint && (timeframe === "5m" || timeframe === "15m") && brief.footprint?.bars) {
+    // 2. Free 1m-Derived Footprint & Absorption Markers (intraday 1m / 3m / 5m / 15m)
+    if (
+      layers.footprint &&
+      (timeframe === "1m" || timeframe === "3m" || timeframe === "5m" || timeframe === "15m") &&
+      brief.footprint?.bars
+    ) {
       for (const fBar of brief.footprint.bars) {
         if (!fBar.signal) continue;
+        const snappedTime = snapTimeToCandleData(candleData, fBar.timeSec);
         if (fBar.signal === "VWWR_BUY" || fBar.signal === "ABS_BUY") {
           markers.push({
-            time: fBar.timeSec as UTCTimestamp,
+            time: snappedTime,
             position: "belowBar",
             color: "#22d3ee",
             shape: "arrowUp",
@@ -819,7 +1054,7 @@ export default function MinBookChart({
           });
         } else if (fBar.signal === "VWWR_SELL" || fBar.signal === "ABS_SELL") {
           markers.push({
-            time: fBar.timeSec as UTCTimestamp,
+            time: snappedTime,
             position: "aboveBar",
             color: "#f43f5e",
             shape: "arrowDown",
@@ -827,7 +1062,7 @@ export default function MinBookChart({
           });
         } else if (fBar.signal === "IMP_BUY") {
           markers.push({
-            time: fBar.timeSec as UTCTimestamp,
+            time: snappedTime,
             position: "belowBar",
             color: "#10b981",
             shape: "circle",
@@ -835,7 +1070,7 @@ export default function MinBookChart({
           });
         } else if (fBar.signal === "IMP_SELL") {
           markers.push({
-            time: fBar.timeSec as UTCTimestamp,
+            time: snappedTime,
             position: "aboveBar",
             color: "#f43f5e",
             shape: "circle",
@@ -843,7 +1078,7 @@ export default function MinBookChart({
           });
         } else if (fBar.signal === "CVD_DIV_BEAR") {
           markers.push({
-            time: fBar.timeSec as UTCTimestamp,
+            time: snappedTime,
             position: "aboveBar",
             color: "#fb923c",
             shape: "square",
@@ -851,7 +1086,7 @@ export default function MinBookChart({
           });
         } else if (fBar.signal === "CVD_DIV_BULL") {
           markers.push({
-            time: fBar.timeSec as UTCTimestamp,
+            time: snappedTime,
             position: "belowBar",
             color: "#a855f7",
             shape: "square",
@@ -866,6 +1101,8 @@ export default function MinBookChart({
       const smt = brief.sessionMetrics.smtDivergence;
       if (layers.smt && smt?.hasDivergence && smt.nqSwingPoints) {
         const [pt1, pt2] = smt.nqSwingPoints;
+        const t1 = snapTimeToCandleData(candleData, pt1.timeSec);
+        const t2 = snapTimeToCandleData(candleData, pt2.timeSec);
         const smtColor = smt.direction === "BULLISH" ? "#34d399" : "#f43f5e";
 
         smtLineSeriesRef.current.applyOptions({
@@ -876,13 +1113,17 @@ export default function MinBookChart({
               ? "Bullish SMT Divergence (vs ES)"
               : "Bearish SMT Divergence (vs ES)"
         });
-        smtLineSeriesRef.current.setData([
-          { time: pt1.timeSec as UTCTimestamp, value: pt1.price },
-          { time: pt2.timeSec as UTCTimestamp, value: pt2.price }
-        ]);
+        if ((t1 as number) < (t2 as number)) {
+          smtLineSeriesRef.current.setData([
+            { time: t1, value: pt1.price },
+            { time: t2, value: pt2.price }
+          ]);
+        } else {
+          smtLineSeriesRef.current.setData([]);
+        }
 
         markers.push({
-          time: pt1.timeSec as UTCTimestamp,
+          time: t1,
           position: smt.direction === "BULLISH" ? "belowBar" : "aboveBar",
           color: smtColor,
           shape: "circle",
@@ -890,7 +1131,7 @@ export default function MinBookChart({
         });
 
         markers.push({
-          time: pt2.timeSec as UTCTimestamp,
+          time: t2,
           position: smt.direction === "BULLISH" ? "belowBar" : "aboveBar",
           color: smtColor,
           shape: smt.direction === "BULLISH" ? "arrowUp" : "arrowDown",
@@ -934,11 +1175,14 @@ export default function MinBookChart({
       markersPluginRef.current = createSeriesMarkers(candleSeriesRef.current, markers);
     }
 
-    // Fit content cleanly; for higher timeframes with long lookbacks, focus recent ~120 candles
-    if ((timeframe === "1h" || timeframe === "4h") && candleData.length > 130) {
+    // Focus recent ~140 candles on 1m/3m/5m/1h/4h when lookbacks are long so candles stay crisp and scalper-readable
+    if (
+      (timeframe === "1m" || timeframe === "3m" || timeframe === "5m" || timeframe === "1h" || timeframe === "4h") &&
+      candleData.length > 150
+    ) {
       chartRef.current.timeScale().setVisibleLogicalRange({
-        from: candleData.length - 120,
-        to: candleData.length + 4
+        from: candleData.length - 140,
+        to: candleData.length + 6
       });
     } else {
       chartRef.current.timeScale().fitContent();
@@ -1121,12 +1365,45 @@ export default function MinBookChart({
     }
   }, [layers, metrics, brief.gex, hasQuoteChartMismatch, quote.price]);
 
-  // Toggle VWAP Series Visibility
+  // Toggle VWAP Series + ±1σ Bands Visibility
   useEffect(() => {
     if (vwapSeriesRef.current) {
       vwapSeriesRef.current.applyOptions({ visible: layers.vwap });
     }
+    if (vwapUpperSeriesRef.current) {
+      vwapUpperSeriesRef.current.applyOptions({ visible: layers.vwap });
+    }
+    if (vwapLowerSeriesRef.current) {
+      vwapLowerSeriesRef.current.applyOptions({ visible: layers.vwap });
+    }
   }, [layers.vwap]);
+
+  // Update RiskBoxPrimitive from active 1m LTF Trade Card
+  useEffect(() => {
+    const prim = riskBoxPrimitiveRef.current;
+    if (!prim) return;
+    const card = brief.ltfTradeCard ?? brief.tacticalPlan?.ltfTradeCard;
+    if (!layers.riskBox || !card) {
+      prim.setData(null);
+      return;
+    }
+    const targetPrice = card.tp1.price;
+    const targetPts = Math.abs(targetPrice - card.entryZone.mid);
+    const rawRR = card.stopPts > 0 ? Math.round((targetPts / card.stopPts) * 100) / 100 : 1;
+    prim.setData({
+      direction: card.direction,
+      entryPrice: card.entryZone.mid,
+      stopPrice: card.stopLoss,
+      targetPrice,
+      stopPts: card.stopPts,
+      targetPts,
+      rawRR,
+      netRR: card.netRR,
+      contracts: card.contracts,
+      instrument: selectedInstrument,
+      visible: true
+    });
+  }, [layers.riskBox, brief.ltfTradeCard, brief.tacticalPlan, selectedInstrument]);
 
   // Toggle Custom Canvas Primitives Visibility
   useEffect(() => {
@@ -1830,9 +2107,9 @@ export default function MinBookChart({
             )}
           </div>
 
-          {/* Timeframe Switcher (5m / 15m / 1h / 4h) */}
+          {/* Timeframe Switcher (1m / 3m / 5m / 15m / 1h / 4h) */}
           <div className="flex items-center rounded bg-zinc-900 p-0.5 border border-zinc-800">
-            {(["5m", "15m", "1h", "4h"] as const).map((tf) => (
+            {(["1m", "3m", "5m", "15m", "1h", "4h"] as const).map((tf) => (
               <button
                 key={tf}
                 onClick={() => handleSelectTimeframe(tf)}
@@ -1850,6 +2127,21 @@ export default function MinBookChart({
               <RefreshCw className="w-3 h-3 text-zinc-400 animate-spin ml-1 mr-1" />
             )}
           </div>
+
+          {(timeframe === "1m" || timeframe === "3m" || timeframe === "5m") && (
+            <button
+              type="button"
+              onClick={handleToggleSessionScope}
+              className={`px-2 py-0.5 rounded text-[11px] font-mono font-medium border transition-colors ${
+                sessionScope === "RTH"
+                  ? "bg-sky-500/15 border-sky-500/40 text-sky-300 font-semibold"
+                  : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+              }`}
+              title="Toggle 24h Globex (ETH) vs Regular Trading Hours 09:30–16:00 ET (RTH)"
+            >
+              {sessionScope}
+            </button>
+          )}
         </div>
 
         {/* Right: Layer Toggle Pills */}
@@ -1952,15 +2244,38 @@ export default function MinBookChart({
 
           <button
             onClick={() => toggleLayer("smt")}
-            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+            className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors flex items-center space-x-1 ${
               layers.smt
                 ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
                 : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
             }`}
             title="Toggle SMT NQ vs ES dotted trendline & markers"
           >
+            {brief.sessionMetrics.smtDivergence?.hasDivergence && (
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  brief.sessionMetrics.smtDivergence.direction === "BULLISH"
+                    ? "bg-emerald-400"
+                    : "bg-rose-400"
+                }`}
+              />
+            )}
             <span>SMT</span>
           </button>
+
+          {(brief.ltfTradeCard ?? brief.tacticalPlan?.ltfTradeCard) && (
+            <button
+              onClick={() => toggleLayer("riskBox")}
+              className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                layers.riskBox
+                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 font-semibold"
+                  : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+              }`}
+              title="Overlay 1m Setup Entry, Stop Loss, and TP1 Risk/Reward Box"
+            >
+              <span>1m R:R Box</span>
+            </button>
+          )}
 
           <button
             onClick={() => setAllHudsHidden(!allHudsHidden)}

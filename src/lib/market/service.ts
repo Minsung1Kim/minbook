@@ -77,26 +77,33 @@ export async function getOpenBrief(options?: {
   // Implied Volatility for Rule of 16 Expected Move
   const ivPct = macro.volatilitySurface?.vxn || macro.vix?.value || 24.0;
 
-  // Compute session levels with SMT divergence, expected move, and target trade date anchoring
+  // Compute session levels with SMT divergence (5m + 15m), expected move, and target trade date anchoring
   const { sessionMetrics, keyLevels } = computeSessionLevels(
     quote.price,
     dailyBars,
     intradayBars,
     ivPct,
     macro.esData,
-    targetTradeDate
+    targetTradeDate,
+    undefined,
+    macro.nq5mBars
   );
 
   // Free Delayed GEX Engine & Free 1m-Derived Footprint Proxy
   let gex: GEXExposureData | undefined;
   let footprint: FootprintSummary | undefined;
+  let m1Bars: import("@/types/market").OHLCVBar[] = [];
 
   try {
-    const [gexRes, m1Bars] = await Promise.all([
-      getMarketGEX(quote.price, ivPct, options?.forceRefresh),
+    const [gexRes, fetchedM1Bars] = await Promise.all([
+      getMarketGEX(quote.price, ivPct, options?.forceRefresh, {
+        nqTimestamp: quote.timestamp,
+        nqIntradayBars: intradayBars
+      }),
       fetch1mBars(symbol === "MNQ" ? "MNQ=F" : "NQ=F", options?.forceRefresh)
     ]);
     gex = gexRes;
+    m1Bars = fetchedM1Bars;
     footprint = buildFootprintSummary(intradayBars, m1Bars, 900, keyLevels, sessionMetrics);
   } catch (err: any) {
     console.warn("GEX / Footprint module warning:", err?.message || err);
@@ -127,18 +134,20 @@ export async function getOpenBrief(options?: {
     console.warn("Could not load active calibration weights:", err);
   }
 
-  // Generate actionable tactical playbook & scenarios with calibrated factor weights, time-decay and delayed feed protection
+  // Generate actionable tactical playbook & scenarios with calibrated factor weights, real 1m bars, footprint flow & delayed feed protection
   const tacticalPlan = generateTacticalPlaybook(quote.price, sessionMetrics, bias, {
     isDelayed: quote.status === "DELAYED",
     qqqProxyQuote: macro.qqqProxyQuote,
     economicEvents: events,
     sessionInfo,
     factorWeights: activeFactorWeights,
+    footprintBars: footprint?.bars,
     intradayBars,
+    m1Bars,
     keyLevels
   });
 
-  const ttlSeconds = parseInt(process.env.CACHE_TTL_SECONDS || "10", 10);
+  const ttlSeconds = parseInt(process.env.CACHE_TTL_SECONDS || "5", 10);
   const cacheExpiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
 
   const briefData: OpenBriefData = {

@@ -7,7 +7,6 @@ import {
   RefreshCw,
   Activity,
   BookOpen,
-  Target,
   Clock,
   LogIn,
   LogOut,
@@ -147,7 +146,7 @@ export function Header({
               </span>
             </Link>
 
-            {/* Clean 5-Tab Nav (Desktop) */}
+            {/* Clean 4-Tab Nav (Desktop) */}
             <nav className="hidden sm:flex items-center space-x-1">
               <Link
                 href="/"
@@ -180,17 +179,6 @@ export function Header({
                 }`}
               >
                 P&amp;L Journal
-              </Link>
-
-              <Link
-                href="/performance"
-                className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-                  pathname.startsWith("/performance")
-                    ? "bg-[#202329] text-zinc-100"
-                    : "text-[#94A3B8] hover:text-zinc-100 hover:bg-[#191B20]"
-                }`}
-              >
-                Audit
               </Link>
 
               <Link
@@ -481,18 +469,6 @@ export function Header({
         >
           <BookOpen className="w-4 h-4 mb-0.5" />
           <span className="text-[10px] tracking-tight">Journal</span>
-        </Link>
-
-        <Link
-          href="/performance"
-          className={`flex flex-col items-center justify-center flex-1 py-1 rounded transition-colors ${
-            pathname.startsWith("/performance")
-              ? "text-zinc-100 font-semibold"
-              : "text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          <Target className="w-4 h-4 mb-0.5" />
-          <span className="text-[10px] tracking-tight">Audit</span>
         </Link>
 
         <Link

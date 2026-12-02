@@ -1065,3 +1065,9 @@ All notable changes and architectural decisions are logged here.
   - P&L Journal: Compacted screenshot dropzone height (`~35%+` shorter, `#181A1F` background with `border-white/10` dashed border) so the borderless `#191B20` ledger sits higher on screen.
 - **Verification:**
   - `npx tsc --noEmit` (exit 0), `npx vitest run --maxWorkers=2` (`20/20` files, `162/162` tests passed — avoids 20-process network/CPU contention timeouts seen under default unrestricted parallelism), and `npm run build` (exit 0).
+
+## [2026-12-02] - Remove Unused Audit Tab From Navigation
+- **Removed Audit Nav Item ([Header.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/Header.tsx)):**
+  - Removed the `Audit` (`/performance`) tab from both the desktop top navbar (`4-Tab Nav`: `Brief`, `Chat`, `P&L Journal`, `News Calendar`) and the mobile bottom navigation bar (plus unused `Target` icon import). Kept `/performance` and `/api/calibration/*` intact so no existing audit lookups or routes break.
+- **Verification:**
+  - `npx tsc --noEmit` (exit 0), `npx vitest run --maxWorkers=2` (`20/20` files, `162/162` tests passed), and `npm run build` (exit 0).

@@ -174,7 +174,8 @@ export function JournalPage() {
     const ai = t.aiMetrics;
     return Boolean(
       ai &&
-        (ai.entryTimeET ||
+        (ai.analyzedAt ||
+          ai.entryTimeET ||
           ai.entryPrice ||
           ai.stopPrice ||
           ai.targetPrice ||
@@ -184,6 +185,7 @@ export function JournalPage() {
   };
 
   const [batchAnalyzing, setBatchAnalyzing] = useState<boolean>(false);
+  const attemptedAutoAnalyzeRef = useRef<Set<string>>(new Set());
 
   const runAnalyzeTrade = useCallback(async (trade: TradeLogEntry, forceReanalyze = false) => {
     if (!forceReanalyze && hasExtractedAiMetrics(trade)) return null;
@@ -263,8 +265,42 @@ export function JournalPage() {
     setSelectedTrade(trade);
     setAnalyzeNotice(null);
     setEditingPnl(String(trade.actualPnlDollars ?? 0));
-    void runAnalyzeTrade(trade, false);
+    if (!hasExtractedAiMetrics(trade) && !attemptedAutoAnalyzeRef.current.has(trade.id)) {
+      attemptedAutoAnalyzeRef.current.add(trade.id);
+      void runAnalyzeTrade(trade, false);
+    }
   };
+
+  // Backfill unread screenshots ONCE automatically on load so clicking any row opens instantaneously
+  useEffect(() => {
+    if (loading || batchAnalyzing || trades.length === 0) return;
+    const pending = trades.filter(
+      (t) =>
+        !hasExtractedAiMetrics(t) &&
+        !attemptedAutoAnalyzeRef.current.has(t.id) &&
+        Boolean(t.screenshotPath || t.screenshotSignedUrl || t.screenshotDataUrl)
+    );
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      setBatchAnalyzing(true);
+      try {
+        for (const item of pending) {
+          if (cancelled) break;
+          attemptedAutoAnalyzeRef.current.add(item.id);
+          const res = await runAnalyzeTrade(item, false);
+          if (res === "NO_API_KEY") break;
+        }
+      } finally {
+        if (!cancelled) setBatchAnalyzing(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, trades, batchAnalyzing, runAnalyzeTrade]);
 
   const handleSaveEditedPnl = async (overridePnl?: number) => {
     if (!selectedTrade) return;

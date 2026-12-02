@@ -129,12 +129,10 @@ begin
       when p_stop_price is not null and p_stop_price > 0 then p_stop_price
       else stop_price
     end,
-    stop_pts = coalesce(p_stop_pts, stop_pts),
     target_price = case
       when p_target_price is not null and p_target_price > 0 then p_target_price
       else target_price
     end,
-    tp1_pts = coalesce(p_tp1_pts, tp1_pts),
     ai_coaching_json = coalesce(p_ai_coaching_json, ai_coaching_json),
     pnl_usd = case
       when auth.uid() = user_id and p_pnl_usd is not null then p_pnl_usd

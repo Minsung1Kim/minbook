@@ -13,6 +13,7 @@ function parseAiMetrics(raw: unknown): JournalAiMetrics | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const obj = raw as Record<string, unknown>;
   if (
+    obj.analyzedAt === undefined &&
     obj.entryTimeET === undefined &&
     obj.direction === undefined &&
     obj.entryPrice === undefined &&
@@ -289,8 +290,6 @@ export async function addJournalTrade(
       raw_ocr_text: trade.rawOcrText ?? null,
       ocr_confidence: trade.ocrConfidence ?? null,
       screenshot_path: screenshotPath,
-      stop_pts: trade.stopPts ?? trade.aiMetrics?.stopPts ?? null,
-      tp1_pts: trade.tpPts ?? trade.aiMetrics?.tpPts ?? null,
       ai_coaching_json: trade.aiMetrics ?? null,
       session_bars_json: trade.sessionBarsJson ? JSON.parse(trade.sessionBarsJson) : null,
       created_at: new Date().toISOString()
@@ -436,11 +435,9 @@ export async function saveJournalTradeAiMetrics(params: {
 
     if (!rpcError) return true;
 
-    // Fallback when migration 0007 RPC is not yet installed: owner direct update via standard RLS
+    // Direct update via standard owner RLS when RPC fails or isn't updated yet
     const updatePayload: Record<string, unknown> = {
       ai_coaching_json: aiMetrics,
-      stop_pts: aiMetrics.stopPts ?? null,
-      tp1_pts: aiMetrics.tpPts ?? null,
     };
     if (normalizedDir) updatePayload.direction = normalizedDir;
     if (aiMetrics.entryTimeET) updatePayload.entry_time_et = aiMetrics.entryTimeET;
@@ -460,7 +457,11 @@ export async function saveJournalTradeAiMetrics(params: {
       .eq("id", tradeId)
       .eq("user_id", user.id);
 
-    return !directErr;
+    if (directErr) {
+      console.error("saveJournalTradeAiMetrics direct update failed:", directErr);
+      return false;
+    }
+    return true;
   }
 
   return Boolean(updateSqliteTradeAiMetrics(tradeId, aiMetrics, { updatePnl }));

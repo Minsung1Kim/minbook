@@ -419,7 +419,33 @@ export async function extractPnlFromScreenshot(
       tessedit_char_whitelist: "0123456789.,+-$()USDpnlPNL "
     });
 
-    // 1. Scan detected green/red overlay boxes first (highest precision)
+    // 1. Run Gemini Vision first so TradingView green/red boxes, Entry, Direction, SL, TP, R:R & P&L are all read once at upload
+    try {
+      const apiRes = await fetch("/api/journal/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: imageDataUrl })
+      });
+      if (apiRes.ok) {
+        const apiJson = await apiRes.json();
+        const ai = apiJson.aiMetrics || apiJson.analysis;
+        if (apiJson.success && ai) {
+          return {
+            pnlDollars: typeof ai.pnlDollars === "number" ? ai.pnlDollars : null,
+            overlayColor: ai.overlayColor || (typeof ai.pnlDollars === "number" ? (ai.pnlDollars >= 0 ? "GREEN" : "RED") : "UNKNOWN"),
+            rawText: ai.rawText || (typeof ai.pnlDollars === "number" ? `$${ai.pnlDollars}` : ai.summary || ""),
+            confidence: ai.confidence || "HIGH",
+            overlayCropDataUrl: regions[0] ? buildRawColorCropPreview(canvas, regions[0]) : undefined,
+            method: "GEMINI_VISION",
+            aiMetrics: ai
+          };
+        }
+      }
+    } catch {
+      // Fall back cleanly to client Tesseract OCR
+    }
+
+    // 2. Fallback: Scan detected green/red overlay boxes via client OCR
     for (const region of regions) {
       const variants: Array<"WHITE_TEXT_ON_COLOR" | "COLOR_TEXT_ON_DARK"> = [
         "WHITE_TEXT_ON_COLOR",
@@ -447,33 +473,7 @@ export async function extractPnlFromScreenshot(
       }
     }
 
-    // 2. Check server Gemini Vision (reads TradingView green/red boxes, entry time, SL/TP, and P&L)
-    try {
-      const apiRes = await fetch("/api/journal/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageBase64: imageDataUrl })
-      });
-      if (apiRes.ok) {
-        const apiJson = await apiRes.json();
-        const ai = apiJson.aiMetrics || apiJson.analysis;
-        if (apiJson.success && ai) {
-          return {
-            pnlDollars: typeof ai.pnlDollars === "number" ? ai.pnlDollars : null,
-            overlayColor: ai.overlayColor || (typeof ai.pnlDollars === "number" ? (ai.pnlDollars >= 0 ? "GREEN" : "RED") : "UNKNOWN"),
-            rawText: ai.rawText || (typeof ai.pnlDollars === "number" ? `$${ai.pnlDollars}` : ai.summary || ""),
-            confidence: ai.confidence || "HIGH",
-            overlayCropDataUrl: regions[0] ? buildRawColorCropPreview(canvas, regions[0]) : undefined,
-            method: "GEMINI_VISION",
-            aiMetrics: ai
-          };
-        }
-      }
-    } catch {
-      // Ignore optional server analysis errors and continue to full-image OCR
-    }
-
-    // 3. Fallback: Full-image OCR scan for explicit $ currency strings
+    // 3. Final Fallback: Full-image OCR scan for explicit $ currency strings
     const {
       data: { text: fullText }
     } = await worker.recognize(imageDataUrl);

@@ -929,6 +929,17 @@ All notable changes and architectural decisions are logged here.
   - `npm test`: **20/20 test files, 157/157 tests passing**.
   - `npm run build`: **0 errors**.
 
+## [2026-12-01] - Clean SMT Chart Rendering & UI Simplification
+- **Clean SMT Overlay ([MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx)):**
+  - Removed the `title` series label on `smtLineSeriesRef` (which caused the oversized red/green pill on the right price axis) and ensured `lastValueVisible: false`, `priceLineVisible: false`, and `crosshairMarkerVisible: false`.
+  - Anchored the 2-point dotted SMT trendline directly onto the matched candle high/low wicks (`snapCandleForTime`) and replaced the two overlapping text markers (`NQ High` + `BEAR SMT (ES Leads)`) with a single clean `SMT` marker on Pivot 2.
+- **Dashboard & Chart Simplification ([Dashboard.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/Dashboard.tsx), [MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx)):**
+  - Removed `RiskBoxPrimitive` / `1m R:R Box`, the `1m Setup Plan` 6-box card, extra `VWAP ±1σ` dashed lines, and redundant hero/horizon toggles so the terminal stays clean and scannable while keeping `1m`/`3m` timeframes, `ETH`/`RTH` scope, `5s`/`10s` polling, fixed GEX, and swing-pivot SMT.
+- **Verification:**
+  - `npx tsc --noEmit`: **0 errors**.
+  - `npm test`: **20/20 test files, 157/157 tests passing**.
+  - `npm run build`: **0 errors**.
+
 ## [2026-12-01] - Remove `1-2-3-4-5` Scalper Card & `Quick Scalp` Mode; Answer Questions Directly (`/chat`)
 - **Removed `1-5` Card & `Quick Scalp` Lock-In ([scalp-pipeline.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/chat/scalp-pipeline.ts), [api/chat/route.ts](file:///Users/minsung/Documents/GitHub/minbook/src/app/api/chat/route.ts), [ChatWorkspace.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chat/ChatWorkspace.tsx)):**
   - Removed the `Auto | Quick Scalp | Deep Dive` segmented toggle from `ChatWorkspace.tsx` and eliminated the `LIVE_SCALP` static 5-line card bypass and 360-token cap from `/api/chat`.
@@ -953,6 +964,17 @@ All notable changes and architectural decisions are logged here.
   - Wired real `m1Bars` and `footprint.bars` from `service.ts` through `playbook.ts` into `evaluateLTFExecution` and Layer 2 Signal 4 (`Opening Flow`), and added session-regime-aware volume baselines + `m1DeltaLast5`/`m1FlowBias` in `footprint.ts`.
   - Generalized `evaluateLTFExecution` beyond `09:30–10:00 ET` with `evaluateAllDay1mExecution`, `computeRolling1mAtr`, and `detectLatest1mFvg` across `NY AM`, `NY Lunch`, `NY PM`, `London`, and `Asia` sessions.
   - Surfaced the `1m Setup Plan` card, `[1m Scalp | 1H/4H/Day]` horizon toggle (`intradayScalpOutlooks`), `RiskBoxPrimitive` chart overlay, and `10s` dashboard auto-sync on `Dashboard.tsx`.
+- **Verification:**
+  - `npx tsc --noEmit`: **0 errors**.
+  - `npm test`: **20/20 test files, 157/157 tests passing**.
+  - `npm run build`: **0 errors**.
+
+## [2026-12-01] - Clean SMT Chart Rendering & UI Simplification
+- **Clean SMT Overlay ([MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx)):**
+  - Removed the `title` series label on `smtLineSeriesRef` (which caused the oversized red/green pill on the right price axis) and ensured `lastValueVisible: false`, `priceLineVisible: false`, and `crosshairMarkerVisible: false`.
+  - Anchored the 2-point dotted SMT trendline directly onto the matched candle high/low wicks (`snapCandleForTime`) and replaced the two overlapping text markers (`NQ High` + `BEAR SMT (ES Leads)`) with a single clean `SMT` marker on Pivot 2.
+- **Dashboard & Chart Simplification ([Dashboard.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/Dashboard.tsx), [MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx)):**
+  - Removed `RiskBoxPrimitive` / `1m R:R Box`, the `1m Setup Plan` 6-box card, extra `VWAP ±1σ` dashed lines, and redundant hero/horizon toggles so the terminal stays clean and scannable while keeping `1m`/`3m` timeframes, `ETH`/`RTH` scope, `5s`/`10s` polling, fixed GEX, and swing-pivot SMT.
 - **Verification:**
   - `npx tsc --noEmit`: **0 errors**.
   - `npm test`: **20/20 test files, 157/157 tests passing**.

@@ -36,7 +36,6 @@ import {
   hitTestScreenBoxes,
   applyDrawingDragLogical
 } from "./primitives";
-import { RiskBoxPrimitive } from "./RiskBoxPrimitive";
 import { OpenBriefData, KeyLevel, OHLCVBar } from "../../types/market";
 import { useTimezone } from "../../context/TimezoneContext";
 import { SupportedTimezone } from "../../lib/market/timezone";
@@ -74,9 +73,6 @@ export interface MinBookChartProps {
   fullIntradayBars?: OHLCVBar[];
   showReplayOutcome?: boolean;
   onToggleReplayOutcome?: () => void;
-  showRiskBox?: boolean;
-  onToggleRiskBox?: () => void;
-  showSmtSignal?: boolean;
 }
 
 export type OpenPulseChartProps = MinBookChartProps;
@@ -101,7 +97,6 @@ interface ActiveLayers {
   gex: boolean;
   footprint: boolean;
   smt: boolean;
-  riskBox: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -325,19 +320,25 @@ export function computeCumulativeVWAPBands(
   };
 }
 
-function snapTimeToCandleData(candleData: CandlestickData<Time>[], targetSec: number): UTCTimestamp {
-  if (candleData.length === 0) return targetSec as UTCTimestamp;
-  let bestTime = candleData[0].time as number;
-  let bestDiff = Math.abs(bestTime - targetSec);
+function snapCandleForTime(
+  candleData: CandlestickData<Time>[],
+  targetSec: number
+): CandlestickData<Time> | null {
+  if (candleData.length === 0) return null;
+  let best = candleData[0];
+  let bestDiff = Math.abs((best.time as number) - targetSec);
   for (const c of candleData) {
-    const t = c.time as number;
-    const diff = Math.abs(t - targetSec);
+    const diff = Math.abs((c.time as number) - targetSec);
     if (diff < bestDiff) {
       bestDiff = diff;
-      bestTime = t;
+      best = c;
     }
   }
-  return bestTime as UTCTimestamp;
+  return best;
+}
+
+function snapTimeToCandleData(candleData: CandlestickData<Time>[], targetSec: number): UTCTimestamp {
+  return (snapCandleForTime(candleData, targetSec)?.time ?? targetSec) as UTCTimestamp;
 }
 
 // ---------------------------------------------------------------------------
@@ -352,10 +353,7 @@ export default function MinBookChart({
   replayLabel,
   fullIntradayBars,
   showReplayOutcome = false,
-  onToggleReplayOutcome,
-  showRiskBox,
-  onToggleRiskBox,
-  showSmtSignal
+  onToggleReplayOutcome
 }: MinBookChartProps) {
   const { timezone, timezoneCode, config } = useTimezone();
 
@@ -363,8 +361,6 @@ export default function MinBookChart({
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick", Time> | null>(null);
   const vwapSeriesRef = useRef<ISeriesApi<"Line", Time> | null>(null);
-  const vwapUpperSeriesRef = useRef<ISeriesApi<"Line", Time> | null>(null);
-  const vwapLowerSeriesRef = useRef<ISeriesApi<"Line", Time> | null>(null);
   const smtLineSeriesRef = useRef<ISeriesApi<"Line", Time> | null>(null);
   const markersPluginRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
@@ -376,7 +372,6 @@ export default function MinBookChart({
   const verticalPrimitiveRef = useRef<VerticalTimeHighlightPrimitive | null>(null);
   const retraceBoxPrimitiveRef = useRef<HorizontalRetraceZonePrimitive | null>(null);
   const htfGoldenBoxPrimitiveRef = useRef<HorizontalRetraceZonePrimitive | null>(null);
-  const riskBoxPrimitiveRef = useRef<RiskBoxPrimitive | null>(null);
   const userDrawingsPrimitiveRef = useRef<UserDrawingsPrimitive | null>(null);
 
   // User Chart Drawing Tools State (H-Line, Square, Type) & Object Manipulation
@@ -453,21 +448,8 @@ export default function MinBookChart({
     volatility: false,
     gex: false,
     footprint: false,
-    smt: false,
-    riskBox: false
+    smt: false
   });
-
-  useEffect(() => {
-    if (showSmtSignal) {
-      setLayers((prev) => ({ ...prev, smt: true }));
-    }
-  }, [showSmtSignal]);
-
-  useEffect(() => {
-    if (typeof showRiskBox === "boolean") {
-      setLayers((prev) => ({ ...prev, riskBox: showRiskBox }));
-    }
-  }, [showRiskBox]);
 
   // Window minimization states - default HUD to hidden for clean uncluttered chart
   const [isGexMinimized, setIsGexMinimized] = useState<boolean>(true);
@@ -518,10 +500,6 @@ export default function MinBookChart({
 
   // Handle layer toggle
   const toggleLayer = (layer: keyof ActiveLayers) => {
-    if (layer === "riskBox" && onToggleRiskBox) {
-      onToggleRiskBox();
-      return;
-    }
     setLayers((prev) => ({ ...prev, [layer]: !prev[layer] }));
   };
 
@@ -777,7 +755,7 @@ export default function MinBookChart({
     });
     candleSeriesRef.current = candleSeries;
 
-    // 2. VWAP Series & ±1σ Bands (v5 API: chart.addSeries(LineSeries, ...))
+    // 2. VWAP Series (v5 API: chart.addSeries(LineSeries, ...))
     const vwapSeries = chart.addSeries(LineSeries, {
       color: "#f59e0b",
       lineWidth: 2,
@@ -789,40 +767,15 @@ export default function MinBookChart({
     });
     vwapSeriesRef.current = vwapSeries;
 
-    const vwapUpperSeries = chart.addSeries(LineSeries, {
-      color: "rgba(245, 158, 11, 0.45)",
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-      visible: false,
-      title: "VWAP +1σ"
-    });
-    vwapUpperSeriesRef.current = vwapUpperSeries;
-
-    const vwapLowerSeries = chart.addSeries(LineSeries, {
-      color: "rgba(245, 158, 11, 0.45)",
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-      visible: false,
-      title: "VWAP -1σ"
-    });
-    vwapLowerSeriesRef.current = vwapLowerSeries;
-
-    // 3. SMT Divergence Line Series (Dotted trendline connecting swing points)
+    // 3. SMT Divergence Line Series (Clean dotted line, zero axis label clutter)
     const smtLine = chart.addSeries(LineSeries, {
       color: "#34d399",
       lineWidth: 2,
       lineStyle: LineStyle.Dotted,
       priceLineVisible: false,
       lastValueVisible: false,
-      crosshairMarkerVisible: true,
-      visible: false,
-      title: "SMT Divergence"
+      crosshairMarkerVisible: false,
+      visible: false
     });
     smtLineSeriesRef.current = smtLine;
 
@@ -841,10 +794,6 @@ export default function MinBookChart({
     htfGoldenBox.setEnabled(false);
     candleSeries.attachPrimitive(htfGoldenBox);
     htfGoldenBoxPrimitiveRef.current = htfGoldenBox;
-
-    const riskBox = new RiskBoxPrimitive();
-    candleSeries.attachPrimitive(riskBox);
-    riskBoxPrimitiveRef.current = riskBox;
 
     const userDrawingsPrim = new UserDrawingsPrimitive();
     candleSeries.attachPrimitive(userDrawingsPrim);
@@ -928,13 +877,10 @@ export default function MinBookChart({
       }
       candleSeriesRef.current = null;
       vwapSeriesRef.current = null;
-      vwapUpperSeriesRef.current = null;
-      vwapLowerSeriesRef.current = null;
       smtLineSeriesRef.current = null;
       verticalPrimitiveRef.current = null;
       retraceBoxPrimitiveRef.current = null;
       htfGoldenBoxPrimitiveRef.current = null;
-      riskBoxPrimitiveRef.current = null;
       userDrawingsPrimitiveRef.current = null;
       priceLinesRef.current = [];
       userHLineRefs.current = [];
@@ -957,16 +903,12 @@ export default function MinBookChart({
 
     candleSeriesRef.current.setData(candleData);
 
-    // Compute & set VWAP + ±1σ band line data
-    const vwapBands = computeCumulativeVWAPBands(activeBars, isTwapMode);
-    vwapSeriesRef.current.setData(vwapBands.vwap);
+    // Compute & set VWAP line data
+    const vwapData = computeCumulativeVWAP(activeBars, isTwapMode);
+    vwapSeriesRef.current.setData(vwapData);
     vwapSeriesRef.current.applyOptions({
       title: isTwapMode ? "TWAP" : "VWAP"
     });
-    if (vwapUpperSeriesRef.current && vwapLowerSeriesRef.current) {
-      vwapUpperSeriesRef.current.setData(vwapBands.upper1Sd);
-      vwapLowerSeriesRef.current.setData(vwapBands.lower1Sd);
-    }
 
     // Update Latest Bar for Default HUD
     const lastBar = candleData[candleData.length - 1];
@@ -1096,47 +1038,39 @@ export default function MinBookChart({
       }
     }
 
-    // 3. SMT (Smart Money Technique) Dotted Trendline & Swing Markers
+    // 3. SMT (Smart Money Technique) Clean Wick-to-Wick Dotted Line & Minimal Marker
     if (smtLineSeriesRef.current) {
       const smt = brief.sessionMetrics.smtDivergence;
       if (layers.smt && smt?.hasDivergence && smt.nqSwingPoints) {
         const [pt1, pt2] = smt.nqSwingPoints;
-        const t1 = snapTimeToCandleData(candleData, pt1.timeSec);
-        const t2 = snapTimeToCandleData(candleData, pt2.timeSec);
+        const c1 = snapCandleForTime(candleData, pt1.timeSec);
+        const c2 = snapCandleForTime(candleData, pt2.timeSec);
         const smtColor = smt.direction === "BULLISH" ? "#34d399" : "#f43f5e";
 
         smtLineSeriesRef.current.applyOptions({
           color: smtColor,
           visible: true,
-          title:
-            smt.direction === "BULLISH"
-              ? "Bullish SMT Divergence (vs ES)"
-              : "Bearish SMT Divergence (vs ES)"
+          lastValueVisible: false,
+          priceLineVisible: false
         });
-        if ((t1 as number) < (t2 as number)) {
+
+        if (c1 && c2 && (c1.time as number) < (c2.time as number)) {
+          const p1 = smt.direction === "BULLISH" ? c1.low : c1.high;
+          const p2 = smt.direction === "BULLISH" ? c2.low : c2.high;
           smtLineSeriesRef.current.setData([
-            { time: t1, value: pt1.price },
-            { time: t2, value: pt2.price }
+            { time: c1.time, value: p1 },
+            { time: c2.time, value: p2 }
           ]);
+          markers.push({
+            time: c2.time,
+            position: smt.direction === "BULLISH" ? "belowBar" : "aboveBar",
+            color: smtColor,
+            shape: smt.direction === "BULLISH" ? "arrowUp" : "arrowDown",
+            text: "SMT"
+          });
         } else {
           smtLineSeriesRef.current.setData([]);
         }
-
-        markers.push({
-          time: t1,
-          position: smt.direction === "BULLISH" ? "belowBar" : "aboveBar",
-          color: smtColor,
-          shape: "circle",
-          text: `NQ ${pt1.label}`
-        });
-
-        markers.push({
-          time: t2,
-          position: smt.direction === "BULLISH" ? "belowBar" : "aboveBar",
-          color: smtColor,
-          shape: smt.direction === "BULLISH" ? "arrowUp" : "arrowDown",
-          text: `${smt.direction === "BULLISH" ? "BULL SMT" : "BEAR SMT"} (${smt.leadingAsset} Leads)`
-        });
       } else {
         smtLineSeriesRef.current.setData([]);
         smtLineSeriesRef.current.applyOptions({ visible: false });
@@ -1365,45 +1299,12 @@ export default function MinBookChart({
     }
   }, [layers, metrics, brief.gex, hasQuoteChartMismatch, quote.price]);
 
-  // Toggle VWAP Series + ±1σ Bands Visibility
+  // Toggle VWAP Series Visibility
   useEffect(() => {
     if (vwapSeriesRef.current) {
       vwapSeriesRef.current.applyOptions({ visible: layers.vwap });
     }
-    if (vwapUpperSeriesRef.current) {
-      vwapUpperSeriesRef.current.applyOptions({ visible: layers.vwap });
-    }
-    if (vwapLowerSeriesRef.current) {
-      vwapLowerSeriesRef.current.applyOptions({ visible: layers.vwap });
-    }
   }, [layers.vwap]);
-
-  // Update RiskBoxPrimitive from active 1m LTF Trade Card
-  useEffect(() => {
-    const prim = riskBoxPrimitiveRef.current;
-    if (!prim) return;
-    const card = brief.ltfTradeCard ?? brief.tacticalPlan?.ltfTradeCard;
-    if (!layers.riskBox || !card) {
-      prim.setData(null);
-      return;
-    }
-    const targetPrice = card.tp1.price;
-    const targetPts = Math.abs(targetPrice - card.entryZone.mid);
-    const rawRR = card.stopPts > 0 ? Math.round((targetPts / card.stopPts) * 100) / 100 : 1;
-    prim.setData({
-      direction: card.direction,
-      entryPrice: card.entryZone.mid,
-      stopPrice: card.stopLoss,
-      targetPrice,
-      stopPts: card.stopPts,
-      targetPts,
-      rawRR,
-      netRR: card.netRR,
-      contracts: card.contracts,
-      instrument: selectedInstrument,
-      visible: true
-    });
-  }, [layers.riskBox, brief.ltfTradeCard, brief.tacticalPlan, selectedInstrument]);
 
   // Toggle Custom Canvas Primitives Visibility
   useEffect(() => {
@@ -2249,7 +2150,7 @@ export default function MinBookChart({
                 ? "bg-zinc-800 border-zinc-700 text-zinc-100 font-semibold"
                 : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
             }`}
-            title="Toggle SMT NQ vs ES dotted trendline & markers"
+            title="Toggle SMT NQ vs ES dotted line"
           >
             {brief.sessionMetrics.smtDivergence?.hasDivergence && (
               <span
@@ -2262,20 +2163,6 @@ export default function MinBookChart({
             )}
             <span>SMT</span>
           </button>
-
-          {(brief.ltfTradeCard ?? brief.tacticalPlan?.ltfTradeCard) && (
-            <button
-              onClick={() => toggleLayer("riskBox")}
-              className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
-                layers.riskBox
-                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 font-semibold"
-                  : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-              }`}
-              title="Overlay 1m Setup Entry, Stop Loss, and TP1 Risk/Reward Box"
-            >
-              <span>1m R:R Box</span>
-            </button>
-          )}
 
           <button
             onClick={() => setAllHudsHidden(!allHudsHidden)}

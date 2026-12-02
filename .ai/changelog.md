@@ -1018,3 +1018,11 @@ All notable changes and architectural decisions are logged here.
   - Removed the combined `All` shared ledger and `Trader` column; `/journal` now defaults strictly to the signed-in user's own ledger (`memberId=me`), with crisp per-member tabs at the top to switch between your own log and another invited user's read-only log (hiding the upload dropzone when viewing someone else).
 - **Chart Lookback Lock ([MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx)):**
   - Stopped the `useEffect` bar/marker updater from calling `setVisibleLogicalRange()` / `fitContent()` on every 5s/10s background refresh; now auto-frames only on initial load or when switching instrument/timeframe/session-scope/replay mode, and preserves the user's `savedRange` while panning/looking back through historical candles.
+
+## [2026-12-02] - Synchronize Live Quote, Chart Bars, and All Key Level Distances (`0.0 pt` Clock Sync)
+- **Root Cause Fixed ([yahoo.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/yahoo.ts), [service.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/service.ts)):**
+  - Previously, `getIntradayBars` bridged live `QQQ` bars ahead of the 10m-delayed `NQ=F` CME feed while `getQuote` remained on the 10m-delayed clock, causing `Chart lag +X.X vs Quote` mismatches and stale key-level distances.
+  - Added unified `fetchRawYahooQuote` + `getSyncedProxyContext` so `getQuote`, `getIntradayBars("1m")`, and `getIntradayBars("15m")` all bridge from the exact same `CME + QQQ Real-Time Proxy` (`status: "DERIVED"`, `0.25` tick-snapped) timestamp and spot price during active market hours, dropping trailing 0-volume mid-interval delayed CME stubs before proxy bars.
+  - Wired `service.ts` `getOpenBrief` to reuse `provider.getIntradayBars(symbol, "1m")` so `m1Bars`, `intradayBars`, `quote`, and all Key Level / Bounce / Target distances compute from the same synchronized price.
+- **UI Cleanup ([MinBookChart.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/chart/MinBookChart.tsx), [Header.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/Header.tsx)):**
+  - Removed the `Chart lag +X.X vs Quote` badge and extra dotted `QUOTE` chart line, and surfaced `Live Proxy` in `Header.tsx` when `status === "DERIVED"`.

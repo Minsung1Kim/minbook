@@ -100,7 +100,9 @@ export async function getOpenBrief(options?: {
         nqTimestamp: quote.timestamp,
         nqIntradayBars: intradayBars
       }),
-      fetch1mBars(symbol === "MNQ" ? "MNQ=F" : "NQ=F", options?.forceRefresh)
+      provider.name.includes("Yahoo")
+        ? provider.getIntradayBars(symbol, "1m")
+        : fetch1mBars(symbol === "MNQ" ? "MNQ=F" : "NQ=F", options?.forceRefresh)
     ]);
     gex = gexRes;
     m1Bars = fetchedM1Bars;

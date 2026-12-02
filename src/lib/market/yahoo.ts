@@ -147,13 +147,13 @@ export class YahooFinanceProvider implements MarketDataProvider {
     return s;
   }
 
-  async getQuote(symbol: string): Promise<MarketQuote> {
+  private async fetchRawYahooQuote(symbol: string): Promise<MarketQuote> {
     const yfSymbol = this.mapSymbol(symbol);
-    const cacheKey = `quote_${yfSymbol}`;
+    const cacheKey = `raw_quote_${yfSymbol}`;
     const cached = this.quoteCache.get(cacheKey);
 
-    // 15-second cache to prevent 429 rate-limiting while allowing rapid updates
-    if (cached && Date.now() - cached.cachedAt < 15000) {
+    // 10-second cache to prevent 429 rate-limiting while staying tightly synced with 1m/15m bars
+    if (cached && Date.now() - cached.cachedAt < 10000) {
       return cached.data;
     }
 
@@ -215,6 +215,98 @@ export class YahooFinanceProvider implements MarketDataProvider {
       }
       throw err;
     }
+  }
+
+  private async getSyncedProxyContext(
+    yfSymbol: string,
+    rawFutQuote: MarketQuote
+  ): Promise<{
+    liveSpot: number;
+    proxyAnchor: number;
+    proxyBars1m: OHLCVBar[];
+    proxyQuote: MarketQuote;
+  } | null> {
+    const proxySymbol = getFuturesProxySymbol(yfSymbol);
+    if (!proxySymbol || rawFutQuote.status !== "DELAYED") return null;
+
+    const futQuoteMs = new Date(rawFutQuote.timestamp).getTime();
+    if (!Number.isFinite(futQuoteMs) || !Number.isFinite(rawFutQuote.price) || rawFutQuote.price <= 0) {
+      return null;
+    }
+
+    try {
+      const [proxyQuote, proxyBars1m] = await Promise.all([
+        this.fetchRawYahooQuote(proxySymbol),
+        this.fetchCached1mBars(proxySymbol)
+      ]);
+
+      const proxyMs = new Date(proxyQuote.timestamp).getTime();
+      // Only derive live futures price from QQQ/SPY when proxy is actively ahead of delayed CME (>90s)
+      // and current (within 10m of now, <=6h ahead of last CME print)
+      if (
+        !Number.isFinite(proxyMs) ||
+        proxyMs <= futQuoteMs + 90 * 1000 ||
+        Date.now() - proxyMs > 10 * 60 * 1000 ||
+        proxyMs - futQuoteMs > 6 * 3600 * 1000
+      ) {
+        return null;
+      }
+
+      const proxyAnchor = findTimeAlignedProxyPrice(proxyBars1m, futQuoteMs, 15 * 60 * 1000);
+      if (!proxyAnchor || proxyAnchor <= 0 || !Number.isFinite(proxyQuote.price) || proxyQuote.price <= 0) {
+        return null;
+      }
+
+      const ratio = rawFutQuote.price / proxyAnchor;
+      const liveSpot = Math.round(proxyQuote.price * ratio * 4) / 4;
+      if (!Number.isFinite(liveSpot) || liveSpot <= 0) return null;
+
+      return { liveSpot, proxyAnchor, proxyBars1m, proxyQuote };
+    } catch {
+      return null;
+    }
+  }
+
+  private async fetchCached1mBars(symbol: string): Promise<OHLCVBar[]> {
+    const yfSymbol = this.mapSymbol(symbol);
+    const cacheKey = `raw_1m_${yfSymbol}`;
+    const cached = this.chartCache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < 5000) {
+      return cached.data;
+    }
+    const period1 = new Date(Date.now() - 8 * 3600 * 1000);
+    const bars = await fetchYahooChartBars(yfSymbol, period1, "1m");
+    this.chartCache.set(cacheKey, { data: bars, cachedAt: Date.now() });
+    return bars;
+  }
+
+  async getQuote(symbol: string): Promise<MarketQuote> {
+    const yfSymbol = this.mapSymbol(symbol);
+    const rawFutQuote = await this.fetchRawYahooQuote(symbol);
+
+    const synced = await this.getSyncedProxyContext(yfSymbol, rawFutQuote);
+    if (!synced) {
+      return rawFutQuote;
+    }
+
+    const change = Math.round((synced.liveSpot - rawFutQuote.previousClose) * 100) / 100;
+    const changePercent =
+      rawFutQuote.previousClose > 0
+        ? Math.round((change / rawFutQuote.previousClose) * 10000) / 100
+        : rawFutQuote.changePercent;
+
+    return {
+      ...rawFutQuote,
+      price: synced.liveSpot,
+      change,
+      changePercent,
+      high: Math.max(rawFutQuote.high, synced.liveSpot),
+      low: Math.min(rawFutQuote.low, synced.liveSpot),
+      timestamp: synced.proxyQuote.timestamp,
+      source: `CME + ${synced.proxyQuote.symbol} Real-Time Proxy`,
+      status: "DERIVED",
+      stalenessSeconds: synced.proxyQuote.stalenessSeconds
+    };
   }
 
   async getDailyBars(symbol: string, days: number = 30): Promise<OHLCVBar[]> {
@@ -298,80 +390,70 @@ export class YahooFinanceProvider implements MarketDataProvider {
         yfInterval as "1m" | "5m" | "15m" | "1h"
       );
 
-      // Bridge stalled CME feeds OR delayed RTH 1m–15m bars using time-aligned live QQQ/SPY bars
+      // Synchronize futures bars & quote onto the exact same clock (stalled CME or RTH QQQ proxy)
       const proxySymbol = getFuturesProxySymbol(yfSymbol);
       if (proxySymbol) {
         try {
-          const futQuote = await this.getQuote(yfSymbol);
-          const futQuoteMs = new Date(futQuote.timestamp).getTime();
+          const rawFutQuote = await this.fetchRawYahooQuote(yfSymbol);
+          const synced = await this.getSyncedProxyContext(yfSymbol, rawFutQuote);
+          const futQuoteMs = new Date(rawFutQuote.timestamp).getTime();
           const lastBarMs =
             rawBars.length > 0 ? new Date(rawBars[rawBars.length - 1].timestamp).getTime() : 0;
-          const gapMs = futQuoteMs - lastBarMs;
-          const isStalledFeed = rawBars.length === 0 || gapMs > 30 * 60 * 1000;
-          const isDelayedRthTail =
-            (yfInterval === "1m" || yfInterval === "5m" || yfInterval === "15m") &&
-            futQuote.status === "DELAYED" &&
-            Date.now() - lastBarMs > 2 * 60 * 1000;
+          const intervalSec =
+            yfInterval === "1m" ? 60 : yfInterval === "5m" ? 300 : yfInterval === "1h" ? 3600 : 900;
+          const isStalledFeed = rawBars.length === 0 || futQuoteMs - lastBarMs > 30 * 60 * 1000;
 
-          if (
-            Number.isFinite(futQuote.price) &&
-            futQuote.price > 0 &&
-            Number.isFinite(futQuoteMs) &&
-            (isStalledFeed || isDelayedRthTail)
-          ) {
+          if (synced || (isStalledFeed && Number.isFinite(rawFutQuote.price) && rawFutQuote.price > 0 && Number.isFinite(futQuoteMs))) {
             const proxyPeriod1 =
               lastBarMs > 0
                 ? new Date(Math.max(period1.getTime(), lastBarMs - 2 * 3600 * 1000))
                 : period1;
-
-            const [proxyBars, proxy1mBars, proxyQuote] = await Promise.all([
-              fetchYahooChartBars(
-                proxySymbol,
-                proxyPeriod1,
-                yfInterval as "1m" | "5m" | "15m" | "1h"
-              ),
-              yfInterval !== "1m"
-                ? fetchYahooChartBars(
+            const proxyBars =
+              yfInterval === "1m" && synced
+                ? synced.proxyBars1m
+                : await fetchYahooChartBars(
                     proxySymbol,
-                    new Date(Math.min(Date.now(), Math.max(futQuoteMs, lastBarMs)) - 6 * 3600 * 1000),
-                    "1m"
-                  ).catch(() => [])
-                : Promise.resolve([] as OHLCVBar[]),
-              this.getQuote(proxySymbol).catch(() => null)
-            ]);
+                    proxyPeriod1,
+                    yfInterval as "1m" | "5m" | "15m" | "1h"
+                  );
 
-            const latestProxyBarMs =
-              proxyBars.length > 0 ? new Date(proxyBars[proxyBars.length - 1].timestamp).getTime() : 0;
-            const shouldBridge =
-              isStalledFeed ||
-              (latestProxyBarMs > lastBarMs + 90 * 1000 && latestProxyBarMs - lastBarMs <= 30 * 60 * 1000);
+            // Drop trailing 0-volume / mid-interval delayed CME tick stubs before appending live QQQ proxy bars
+            let baseBars = rawBars;
+            if (synced && baseBars.length > 0) {
+              const lastBase = baseBars[baseBars.length - 1];
+              const lastBaseSec = Math.floor(new Date(lastBase.timestamp).getTime() / 1000);
+              if (lastBase.volume === 0 || lastBaseSec % intervalSec !== 0) {
+                baseBars = baseBars.slice(0, -1);
+              }
+            }
 
-            if (shouldBridge && proxyBars.length > 0) {
-              const anchorTargetMs =
-                !isStalledFeed && lastBarMs > 0 && Math.abs(lastBarMs - futQuoteMs) < 15 * 60 * 1000
-                  ? futQuoteMs
-                  : futQuoteMs;
-              const proxyAnchor =
-                findTimeAlignedProxyPrice(proxy1mBars.length > 0 ? proxy1mBars : proxyBars, anchorTargetMs) ??
-                findTimeAlignedProxyPrice(proxyBars, anchorTargetMs) ??
-                (proxyQuote && Math.abs(new Date(proxyQuote.timestamp).getTime() - anchorTargetMs) < 10 * 60 * 1000
-                  ? proxyQuote.price
-                  : null);
+            const proxyAnchor =
+              synced?.proxyAnchor ??
+              findTimeAlignedProxyPrice(proxyBars, futQuoteMs);
 
-              if (proxyAnchor && proxyAnchor > 0) {
-                const extendingBeyondFutQuote = !isStalledFeed && latestProxyBarMs > futQuoteMs + 90 * 1000;
-                const bridged = translateProxyBarsToFutures({
-                  futuresBars: rawBars,
-                  proxyBars,
-                  futuresSpot: futQuote.price,
-                  proxyAnchorPrice: proxyAnchor,
-                  maxTimestampMs: extendingBeyondFutQuote ? latestProxyBarMs : futQuoteMs,
-                  alignTailToFuturesSpot: !extendingBeyondFutQuote,
-                  intervalSec:
-                    yfInterval === "1m" ? 60 : yfInterval === "5m" ? 300 : yfInterval === "1h" ? 3600 : 900
-                });
-                if (bridged.bridgedCount > 0) {
-                  rawBars = bridged.bars;
+            if (proxyAnchor && proxyAnchor > 0 && proxyBars.length > 0) {
+              const latestProxyBarMs = new Date(proxyBars[proxyBars.length - 1].timestamp).getTime();
+              const bridged = translateProxyBarsToFutures({
+                futuresBars: baseBars,
+                proxyBars,
+                futuresSpot: rawFutQuote.price,
+                proxyAnchorPrice: proxyAnchor,
+                maxTimestampMs: synced ? Math.max(latestProxyBarMs, Date.parse(synced.proxyQuote.timestamp)) : futQuoteMs,
+                alignTailToFuturesSpot: !synced,
+                intervalSec
+              });
+
+              if (bridged.bridgedCount > 0) {
+                rawBars = bridged.bars;
+                if (synced && rawBars.length > 0) {
+                  const lastIdx = rawBars.length - 1;
+                  const tail = rawBars[lastIdx];
+                  rawBars[lastIdx] = {
+                    ...tail,
+                    close: synced.liveSpot,
+                    high: Math.max(tail.high, synced.liveSpot),
+                    low: Math.min(tail.low, synced.liveSpot)
+                  };
                 }
               }
             }

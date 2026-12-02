@@ -276,16 +276,24 @@ export function Header({
               title={
                 dataStatus === "DELAYED"
                   ? "Delayed free exchange feed (10–15m delay per CME rules)."
+                  : dataStatus === "DERIVED"
+                  ? "Real-time proxy feed synced via QQQ basis translation."
                   : "Real-time feed active."
               }
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  dataStatus === "LIVE" ? "bg-emerald-500" : "bg-amber-500"
+                  dataStatus === "LIVE" || dataStatus === "DERIVED"
+                    ? "bg-emerald-500"
+                    : "bg-amber-500"
                 }`}
               />
               <span className="hidden sm:inline">
-                {dataStatus === "LIVE" ? "Live" : "15m Delayed"}
+                {dataStatus === "LIVE"
+                  ? "Live"
+                  : dataStatus === "DERIVED"
+                  ? "Live Proxy"
+                  : "15m Delayed"}
               </span>
             </div>
 

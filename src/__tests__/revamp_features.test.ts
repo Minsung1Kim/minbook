@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { parsePnlFromText } from "../lib/journal/pnlOverlayReader";
+import { normalizeExtractedJournalMetrics } from "../lib/journal/aiExtractor";
 import { buildPlainEnglishBrief } from "../lib/market/plainEnglishBrief";
 import { evaluateBiasAndRegime } from "../lib/market/regime";
 import { evaluateLayer2DirectionalScore } from "../lib/market/directionalScore";
@@ -51,6 +52,36 @@ describe("Revamped MinBook Features & Audit Integrity", () => {
       const noisy = "09:34:15 26276.75 +1.25% Realized: +$540.00";
       const res = parsePnlFromText(noisy, "GREEN");
       expect(res?.pnlDollars).toBe(540);
+    });
+
+    it("ignores bare chart integer noise and normalizes AI chart R:R box metrics", () => {
+      expect(parsePnlFromText("1", "RED")).toBeNull();
+      expect(parsePnlFromText("16", "RED")).toBeNull();
+
+      const bullMetrics = normalizeExtractedJournalMetrics({
+        entryTimeET: "09:30 ET",
+        entryPrice: 27225,
+        stopPrice: 27182.5,
+        targetPrice: 27438.5,
+      });
+      expect(bullMetrics.direction).toBe("LONG");
+      expect(bullMetrics.biasLabel).toBe("BULLISH (LONG)");
+      expect(bullMetrics.entryTimeET).toBe("09:30 ET");
+      expect(bullMetrics.stopPts).toBe(42.5);
+      expect(bullMetrics.tpPts).toBe(213.5);
+
+      const bearMetrics = normalizeExtractedJournalMetrics({
+        entryTimeET: "09:41 ET",
+        direction: "SHORT",
+        entryPrice: 27500,
+        stopPrice: 27532,
+        targetPrice: 27420,
+        pnlDollars: 380,
+      });
+      expect(bearMetrics.biasLabel).toBe("BEARISH (SHORT)");
+      expect(bearMetrics.stopPts).toBe(32);
+      expect(bearMetrics.tpPts).toBe(80);
+      expect(bearMetrics.overlayColor).toBe("GREEN");
     });
   });
 

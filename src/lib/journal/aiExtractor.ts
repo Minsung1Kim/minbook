@@ -1,0 +1,118 @@
+import { JournalAiMetrics } from "@/types/app";
+
+function toFiniteNumber(val: unknown): number | null {
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string") {
+    const cleaned = val.replace(/[$,\s]/g, "").trim();
+    if (!cleaned) return null;
+    const parsed = Number(cleaned);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Normalizes Gemini Vision chart extraction output into clean, consistent trade metrics:
+ * - Entry: [time]
+ * - Direction: BULLISH (LONG) / BEARISH (SHORT)
+ * - SL: [pts and price]
+ * - TP: [pts and price]
+ */
+export function normalizeExtractedJournalMetrics(
+  raw: Record<string, unknown> | null | undefined
+): JournalAiMetrics {
+  const obj = raw || {};
+  const rawDir = String(obj.direction || obj.bias || "").toUpperCase();
+
+  let direction: JournalAiMetrics["direction"] = "UNKNOWN";
+  let biasLabel = "UNKNOWN";
+  if (rawDir.includes("LONG") || rawDir.includes("BULL")) {
+    direction = "LONG";
+    biasLabel = "BULLISH (LONG)";
+  } else if (rawDir.includes("SHORT") || rawDir.includes("BEAR")) {
+    direction = "SHORT";
+    biasLabel = "BEARISH (SHORT)";
+  }
+
+  let entryPrice = toFiniteNumber(obj.entryPrice);
+  let stopPrice = toFiniteNumber(obj.stopPrice);
+  let targetPrice = toFiniteNumber(obj.targetPrice);
+
+  if (entryPrice !== null && entryPrice <= 0) entryPrice = null;
+  if (stopPrice !== null && stopPrice <= 0) stopPrice = null;
+  if (targetPrice !== null && targetPrice <= 0) targetPrice = null;
+
+  // Infer LONG vs SHORT from SL / TP relative to Entry if direction wasn't explicit
+  if (direction === "UNKNOWN" && entryPrice !== null) {
+    if (
+      (targetPrice !== null && targetPrice > entryPrice) ||
+      (stopPrice !== null && stopPrice < entryPrice)
+    ) {
+      direction = "LONG";
+      biasLabel = "BULLISH (LONG)";
+    } else if (
+      (targetPrice !== null && targetPrice < entryPrice) ||
+      (stopPrice !== null && stopPrice > entryPrice)
+    ) {
+      direction = "SHORT";
+      biasLabel = "BEARISH (SHORT)";
+    }
+  }
+
+  let stopPts = toFiniteNumber(obj.stopPts);
+  let tpPts = toFiniteNumber(obj.tpPts);
+
+  if (entryPrice !== null && stopPrice !== null) {
+    stopPts = round2(Math.abs(entryPrice - stopPrice));
+  } else if (stopPts !== null) {
+    stopPts = round2(Math.abs(stopPts));
+  }
+
+  if (entryPrice !== null && targetPrice !== null) {
+    tpPts = round2(Math.abs(targetPrice - entryPrice));
+  } else if (tpPts !== null) {
+    tpPts = round2(Math.abs(tpPts));
+  }
+
+  const pnlDollarsRaw = toFiniteNumber(obj.pnlDollars);
+  const pnlDollars = pnlDollarsRaw !== null ? round2(pnlDollarsRaw) : null;
+
+  const rawOverlay = String(obj.overlayColor || "").toUpperCase();
+  const overlayColor: JournalAiMetrics["overlayColor"] =
+    rawOverlay === "GREEN" || rawOverlay === "RED"
+      ? rawOverlay
+      : pnlDollars !== null
+      ? pnlDollars >= 0
+        ? "GREEN"
+        : "RED"
+      : "UNKNOWN";
+
+  const rawConf = String(obj.confidence || "").toUpperCase();
+  const confidence: JournalAiMetrics["confidence"] =
+    rawConf === "HIGH" || rawConf === "MEDIUM" || rawConf === "LOW" ? rawConf : "MEDIUM";
+
+  const entryTimeET = String(obj.entryTimeET || obj.entryTime || "")
+    .trim()
+    .slice(0, 32);
+
+  return {
+    entryTimeET: entryTimeET || undefined,
+    direction,
+    biasLabel,
+    entryPrice: entryPrice !== null ? round2(entryPrice) : null,
+    stopPrice: stopPrice !== null ? round2(stopPrice) : null,
+    stopPts,
+    targetPrice: targetPrice !== null ? round2(targetPrice) : null,
+    tpPts,
+    pnlDollars,
+    overlayColor,
+    confidence,
+    rawText: obj.rawText ? String(obj.rawText).slice(0, 120) : undefined,
+    summary: obj.summary ? String(obj.summary).slice(0, 220) : undefined,
+    analyzedAt: new Date().toISOString(),
+  };
+}

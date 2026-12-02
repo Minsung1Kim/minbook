@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import { Header } from "@/components/Header";
-import { TradeLogEntry, JournalAnalytics } from "@/types/app";
+import { TradeLogEntry, JournalAnalytics, JournalMember, JournalAiMetrics } from "@/types/app";
 import { DailyPrediction, PredictionGrade } from "@/types/calibration";
 import {
   extractPnlFromScreenshot,
@@ -17,6 +18,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Eye,
+  Users,
+  Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import {
   Sheet,
@@ -43,8 +47,16 @@ export function JournalPage() {
   const [notes, setNotes] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Selected row for right-side drawer
+  // Shared platform members & selected filter
+  const [members, setMembers] = useState<JournalMember[]>([]);
+  const [selectedMemberId, setSelectedMemberId] = useState<string>("all");
+
+  // Selected row for right-side drawer + AI chart analysis
   const [selectedTrade, setSelectedTrade] = useState<TradeLogEntry | null>(null);
+  const [analyzingTradeId, setAnalyzingTradeId] = useState<string | null>(null);
+  const [analyzeNotice, setAnalyzeNotice] = useState<string | null>(null);
+  const [editingPnl, setEditingPnl] = useState<string>("");
+  const [savingPnlEdit, setSavingPnlEdit] = useState<boolean>(false);
   const [auditMap, setAuditMap] = useState<
     Record<string, { prediction: DailyPrediction; grade: PredictionGrade | null }>
   >({});
@@ -121,13 +133,17 @@ export function JournalPage() {
     }
   };
 
-  const fetchJournal = async () => {
+  const fetchJournal = useCallback(async (memberFilter = selectedMemberId) => {
     try {
-      const res = await fetch("/api/journal");
+      const qs = memberFilter && memberFilter !== "all" ? `?memberId=${encodeURIComponent(memberFilter)}` : "";
+      const res = await fetch(`/api/journal${qs}`);
       const json = await res.json();
       if (json.success) {
         setTrades(json.trades || []);
         setAnalytics(json.analytics || null);
+        if (Array.isArray(json.members)) {
+          setMembers(json.members);
+        }
       }
 
       const auditRes = await fetch("/api/calibration/audit");
@@ -144,19 +160,127 @@ export function JournalPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedMemberId]);
 
   useEffect(() => {
-    fetchJournal();
+    fetchJournal(selectedMemberId);
+  }, [selectedMemberId, fetchJournal]);
+
+  const hasExtractedAiMetrics = (t: TradeLogEntry): boolean => {
+    const ai = t.aiMetrics;
+    return Boolean(
+      ai &&
+        (ai.entryTimeET ||
+          ai.entryPrice ||
+          ai.stopPrice ||
+          ai.targetPrice ||
+          (ai.direction && ai.direction !== "UNKNOWN"))
+    );
+  };
+
+  const runAnalyzeTrade = useCallback(async (trade: TradeLogEntry, forceReanalyze = false) => {
+    if (!forceReanalyze && hasExtractedAiMetrics(trade)) return;
+    if (!trade.screenshotPath && !trade.screenshotSignedUrl && !trade.screenshotDataUrl) return;
+
+    setAnalyzingTradeId(trade.id);
+    setAnalyzeNotice(null);
+
+    try {
+      const res = await fetch("/api/journal/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tradeId: trade.id,
+          imageBase64: !trade.screenshotPath ? trade.screenshotDataUrl || undefined : undefined,
+        }),
+      });
+      const json = await res.json();
+      if (json.mode === "NO_API_KEY") {
+        setAnalyzeNotice("Add your Gemini API key in Chat (top bar) to auto-read Entry, Direction, SL & TP.");
+        return;
+      }
+      const ai: JournalAiMetrics | null = json.aiMetrics || json.analysis || null;
+      if (ai) {
+        const normalizedDir: TradeLogEntry["direction"] =
+          ai.direction === "LONG" || ai.direction === "BULLISH"
+            ? "LONG"
+            : ai.direction === "SHORT" || ai.direction === "BEARISH"
+            ? "SHORT"
+            : trade.direction;
+
+        const patchTrade = (prev: TradeLogEntry): TradeLogEntry => ({
+          ...prev,
+          direction: normalizedDir,
+          entryTimeET: ai.entryTimeET || prev.entryTimeET,
+          entryPrice: ai.entryPrice ?? prev.entryPrice,
+          stopPrice: ai.stopPrice ?? prev.stopPrice,
+          stopPts: ai.stopPts ?? prev.stopPts,
+          targetPrice: ai.targetPrice ?? prev.targetPrice,
+          tpPts: ai.tpPts ?? prev.tpPts,
+          aiMetrics: ai,
+        });
+
+        setSelectedTrade((curr) => (curr && curr.id === trade.id ? patchTrade(curr) : curr));
+        setTrades((prevList) => prevList.map((item) => (item.id === trade.id ? patchTrade(item) : item)));
+      } else if (json.message) {
+        setAnalyzeNotice(json.message);
+      }
+    } catch (err: any) {
+      setAnalyzeNotice(err?.message || "Could not analyze chart screenshot.");
+    } finally {
+      setAnalyzingTradeId(null);
+    }
   }, []);
+
+  const handleSelectTrade = (trade: TradeLogEntry) => {
+    setSelectedTrade(trade);
+    setAnalyzeNotice(null);
+    setEditingPnl(String(trade.actualPnlDollars ?? 0));
+    void runAnalyzeTrade(trade, false);
+  };
+
+  const handleSaveEditedPnl = async (overridePnl?: number) => {
+    if (!selectedTrade) return;
+    const val = overridePnl !== undefined ? overridePnl : parseFloat(editingPnl);
+    if (isNaN(val)) return;
+    setSavingPnlEdit(true);
+    try {
+      const res = await fetch("/api/journal", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: selectedTrade.id,
+          actualPnlDollars: val,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setEditingPnl(String(val));
+        setSelectedTrade((prev) =>
+          prev
+            ? {
+                ...prev,
+                actualPnlDollars: val,
+                overlayColor: val >= 0 ? "GREEN" : "RED",
+              }
+            : null
+        );
+        await fetchJournal(selectedMemberId);
+      }
+    } catch (err) {
+      console.error("Failed to update P&L:", err);
+    } finally {
+      setSavingPnlEdit(false);
+    }
+  };
 
   const handleSaveScreenshot = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!screenshotData) return;
 
-    const parsedPnl = parseFloat(pnlInput);
+    const parsedPnl = pnlInput.trim() === "" ? 0 : parseFloat(pnlInput);
     if (isNaN(parsedPnl)) {
-      setErrorMsg("Enter or confirm the P&L dollar amount from your screenshot.");
+      setErrorMsg("Enter a valid P&L dollar amount (or leave blank for $0 / chart setup).");
       return;
     }
 
@@ -166,9 +290,13 @@ export function JournalPage() {
     const overlayColor =
       ocrResult?.overlayColor && ocrResult.overlayColor !== "UNKNOWN"
         ? ocrResult.overlayColor
-        : parsedPnl >= 0
+        : parsedPnl > 0
         ? "GREEN"
-        : "RED";
+        : parsedPnl < 0
+        ? "RED"
+        : ocrResult?.aiMetrics?.direction === "SHORT"
+        ? "RED"
+        : "GREEN";
 
     const auditForDay = auditMap[tradeDate];
 
@@ -186,6 +314,7 @@ export function JournalPage() {
           notes,
           screenshotData,
           biasVerdictSnapshot: auditForDay?.prediction?.biasVerdict || "",
+          aiMetrics: ocrResult?.aiMetrics || undefined,
         }),
       });
       const json = await res.json();
@@ -197,7 +326,7 @@ export function JournalPage() {
       setOcrResult(null);
       setPnlInput("");
       setNotes("");
-      await fetchJournal();
+      await fetchJournal(selectedMemberId);
     } catch (err: any) {
       setErrorMsg(err?.message || "Failed to save screenshot");
     } finally {
@@ -351,15 +480,17 @@ export function JournalPage() {
                   {scanningOcr ? (
                     <div className="px-3 py-2 rounded bg-zinc-950 border border-zinc-800 flex items-center space-x-2 text-xs font-mono text-zinc-300">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                      <span>Scanning green/red P&amp;L overlay...</span>
+                      <span>Reading chart price axis, green/red box &amp; P&amp;L...</span>
                     </div>
                   ) : ocrResult ? (
                     <div className="px-3 py-2 rounded bg-zinc-950 border border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                      <div className="flex items-center space-x-2">
-                        {ocrResult.pnlDollars !== null ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {ocrResult.pnlDollars !== null || ocrResult.aiMetrics?.entryPrice ? (
                           <CheckCircle2
                             className={`w-3.5 h-3.5 ${
-                              ocrResult.overlayColor === "RED" ? "text-rose-400" : "text-emerald-400"
+                              ocrResult.aiMetrics?.direction === "SHORT" || ocrResult.overlayColor === "RED"
+                                ? "text-rose-400"
+                                : "text-emerald-400"
                             }`}
                           />
                         ) : (
@@ -374,16 +505,20 @@ export function JournalPage() {
                               : "bg-zinc-800 text-zinc-300 border-zinc-700"
                           }`}
                         >
-                          {ocrResult.overlayColor === "GREEN"
-                            ? "GREEN P&L OVERLAY"
+                          {ocrResult.aiMetrics?.biasLabel && ocrResult.aiMetrics.biasLabel !== "UNKNOWN"
+                            ? ocrResult.aiMetrics.biasLabel
+                            : ocrResult.overlayColor === "GREEN"
+                            ? "GREEN OVERLAY"
                             : ocrResult.overlayColor === "RED"
-                            ? "RED P&L OVERLAY"
-                            : "OVERLAY NOT CLEAR"}
+                            ? "RED OVERLAY"
+                            : "CHART READY"}
                         </span>
                         <span className="text-zinc-300">
                           {ocrResult.pnlDollars !== null
-                            ? `Read: ${ocrResult.rawText || `$${ocrResult.pnlDollars}`}`
-                            : "Could not read digits automatically — enter P&L below."}
+                            ? `P&L: ${ocrResult.rawText || `$${ocrResult.pnlDollars}`}`
+                            : ocrResult.aiMetrics?.entryTimeET || ocrResult.aiMetrics?.entryPrice
+                            ? `Entry ${ocrResult.aiMetrics.entryTimeET || ""}${ocrResult.aiMetrics.entryPrice ? ` @ ${ocrResult.aiMetrics.entryPrice.toFixed(2)}` : ""}${ocrResult.aiMetrics.stopPts != null ? ` · SL ${ocrResult.aiMetrics.stopPts} pts` : ""}${ocrResult.aiMetrics.tpPts != null ? ` · TP ${ocrResult.aiMetrics.tpPts} pts` : ""}`
+                            : "No explicit $ P&L printed — enter P&L below if closed, or leave blank for setup chart."}
                         </span>
                       </div>
 
@@ -410,14 +545,14 @@ export function JournalPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
                     <div>
                       <label className="text-zinc-400 text-[11px] block mb-1">
-                        P&amp;L ($) from Overlay
+                        P&amp;L ($) <span className="text-zinc-500">(optional for setup charts)</span>
                       </label>
                       <input
                         type="number"
                         step="0.01"
                         value={pnlInput}
                         onChange={(e) => setPnlInput(e.target.value)}
-                        placeholder="e.g. 420.00 or -250.00"
+                        placeholder="0.00 if setup chart"
                         className={`w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 tabular-nums font-bold ${
                           parseFloat(pnlInput) < 0
                             ? "text-rose-400"
@@ -425,7 +560,6 @@ export function JournalPage() {
                             ? "text-emerald-400"
                             : "text-zinc-100"
                         }`}
-                        required
                       />
                     </div>
 
@@ -469,14 +603,48 @@ export function JournalPage() {
           )}
         </div>
 
-        {/* 3. SCREENSHOT P&L LEDGER TABLE */}
+        {/* 3. SCREENSHOT P&L LEDGER TABLE + PLATFORM MEMBER SWITCHER */}
         <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden font-mono">
-          <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-zinc-400 uppercase tracking-wider text-[11px]">
-              Screenshot P&amp;L Ledger ({trades.length} Sessions)
-            </span>
+          <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-zinc-400 uppercase tracking-wider text-[11px]">
+                Shared Journal ({trades.length})
+              </span>
+
+              {members.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1 ml-1">
+                  <Users className="w-3.5 h-3.5 text-zinc-500 mr-0.5" />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMemberId("all")}
+                    className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
+                      selectedMemberId === "all"
+                        ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-semibold"
+                        : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                    }`}
+                  >
+                    All ({members.reduce((sum, m) => sum + m.tradeCount, 0)})
+                  </button>
+                  {members.map((m) => (
+                    <button
+                      key={m.userId}
+                      type="button"
+                      onClick={() => setSelectedMemberId(m.userId)}
+                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
+                        selectedMemberId === m.userId
+                          ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-semibold"
+                          : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                      }`}
+                    >
+                      {m.displayName}
+                      {m.isCurrentUser ? " (You)" : ""} · {m.tradeCount}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <span className="text-zinc-500 text-[11px] font-sans">
-              Click any row to view screenshot
+              Click any entry to inspect &amp; auto-read setup metrics
             </span>
           </div>
 
@@ -484,53 +652,90 @@ export function JournalPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-zinc-950/80 text-zinc-500 text-[10px] uppercase tracking-wider border-b border-zinc-800/80">
                 <tr>
-                  <th className="py-2.5 px-4">Date</th>
-                  <th className="py-2.5 px-3">Overlay</th>
+                  <th className="py-2.5 px-4">Trader</th>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3">Direction</th>
+                  <th className="py-2.5 px-3">Entry</th>
+                  <th className="py-2.5 px-3">SL / TP</th>
                   <th className="py-2.5 px-3 text-right">P&amp;L ($)</th>
-                  <th className="py-2.5 px-3">Note</th>
-                  <th className="py-2.5 px-4">MinBook Call That Day</th>
+                  <th className="py-2.5 px-3">MinBook Call</th>
                   <th className="py-2.5 px-3 text-center w-12"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/60 tabular-nums">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-zinc-500 font-mono text-xs">
-                      Loading screenshot ledger...
+                    <td colSpan={8} className="py-8 text-center text-zinc-500 font-mono text-xs">
+                      Loading journal entries...
                     </td>
                   </tr>
                 ) : trades.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-zinc-500 font-sans text-xs">
-                      No screenshots saved yet. Drop or paste (<kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px]">Cmd+V</kbd>) your first screenshot above.
+                    <td colSpan={8} className="py-8 text-center text-zinc-500 font-sans text-xs">
+                      No screenshots saved yet for this view. Drop or paste (<kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px]">Cmd+V</kbd>) your first screenshot above.
                     </td>
                   </tr>
                 ) : (
                   trades.map((t) => {
                     const audit = auditMap[t.tradeDate];
                     const isWin = t.actualPnlDollars >= 0;
-                    const overlayTag = t.overlayColor || (isWin ? "GREEN" : "RED");
+                    const ai = t.aiMetrics;
+                    const isBull =
+                      ai?.direction === "LONG" ||
+                      ai?.direction === "BULLISH" ||
+                      t.direction === "LONG";
+                    const isBear =
+                      ai?.direction === "SHORT" ||
+                      ai?.direction === "BEARISH" ||
+                      t.direction === "SHORT";
+                    const dirText = isBull
+                      ? "BULLISH"
+                      : isBear
+                      ? "BEARISH"
+                      : t.overlayColor || (isWin ? "GREEN" : "RED");
+
+                    const slPts = t.stopPts ?? ai?.stopPts ?? null;
+                    const tpPts = t.tpPts ?? ai?.tpPts ?? null;
+                    const entryTimeText = ai?.entryTimeET || t.entryTimeET || "—";
 
                     return (
                       <tr
                         key={t.id}
-                        onClick={() => setSelectedTrade(t)}
+                        onClick={() => handleSelectTrade(t)}
                         className="hover:bg-zinc-800/50 transition-colors cursor-pointer group"
                       >
-                        <td className="py-3 px-4 text-zinc-200 font-medium">
+                        <td className="py-3 px-4 text-zinc-300 font-medium">
+                          {t.authorName || (t.isOwner ? "You" : "Member")}
+                        </td>
+
+                        <td className="py-3 px-3 text-zinc-200 font-medium">
                           {t.tradeDate}
                         </td>
 
                         <td className="py-3 px-3">
                           <span
                             className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${
-                              overlayTag === "GREEN"
+                              isBull
+                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                : isBear
+                                ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                : dirText === "GREEN"
                                 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
                                 : "bg-rose-500/10 text-rose-400 border-rose-500/20"
                             }`}
                           >
-                            {overlayTag}
+                            {dirText}
                           </span>
+                        </td>
+
+                        <td className="py-3 px-3 text-zinc-300">
+                          {entryTimeText}
+                        </td>
+
+                        <td className="py-3 px-3 text-zinc-400">
+                          {slPts != null || tpPts != null
+                            ? `${slPts != null ? `${slPts}` : "—"} / ${tpPts != null ? `${tpPts}` : "—"} pts`
+                            : "Click to read"}
                         </td>
 
                         <td
@@ -541,11 +746,7 @@ export function JournalPage() {
                           {isWin ? "+" : "-"}${Math.abs(t.actualPnlDollars).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
 
-                        <td className="py-3 px-3 text-zinc-400 font-sans text-xs max-w-xs truncate">
-                          {t.notes || t.rawOcrText || "—"}
-                        </td>
-
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-3">
                           {audit?.prediction ? (
                             <span className="text-[11px] text-zinc-300">
                               {audit.prediction.biasVerdict}
@@ -570,10 +771,10 @@ export function JournalPage() {
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedTrade(t);
+                              handleSelectTrade(t);
                             }}
                             className="p-1 rounded text-zinc-500 hover:text-zinc-200 opacity-60 group-hover:opacity-100 transition-opacity"
-                            title="View screenshot"
+                            title="View screenshot & AI metrics"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -587,108 +788,260 @@ export function JournalPage() {
           </div>
         </div>
 
-        {/* 4. RIGHT-SIDE SCREENSHOT VIEWER SHEET */}
+        {/* 4. RIGHT-SIDE SCREENSHOT VIEWER & AI METRIC EXTRACTOR SHEET */}
         <Sheet open={!!selectedTrade} onOpenChange={(open) => !open && setSelectedTrade(null)}>
           <SheetContent
             side="right"
             className="w-full sm:max-w-xl bg-zinc-950 border-l border-zinc-800 p-0 overflow-y-auto"
           >
-            {selectedTrade && (
-              <div className="p-5 space-y-4 font-mono text-xs">
-                <SheetHeader className="p-0 border-b border-zinc-800/80 pb-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <SheetTitle className="text-sm font-bold text-zinc-100 flex items-center space-x-2">
-                        <span>{selectedTrade.tradeDate}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                            selectedTrade.actualPnlDollars >= 0
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                              : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+            {selectedTrade && (() => {
+              const ai = selectedTrade.aiMetrics;
+              const entryTimeDisplay = ai?.entryTimeET || selectedTrade.entryTimeET || "—";
+              const entryPx =
+                ai?.entryPrice ?? (selectedTrade.entryPrice > 0 ? selectedTrade.entryPrice : null);
+              const slPx =
+                ai?.stopPrice ?? (selectedTrade.stopPrice > 0 ? selectedTrade.stopPrice : null);
+              const tpPx =
+                ai?.targetPrice ?? (selectedTrade.targetPrice > 0 ? selectedTrade.targetPrice : null);
+              const slPts = selectedTrade.stopPts ?? ai?.stopPts ?? null;
+              const tpPts = selectedTrade.tpPts ?? ai?.tpPts ?? null;
+
+              const isBull =
+                ai?.direction === "LONG" ||
+                ai?.direction === "BULLISH" ||
+                selectedTrade.direction === "LONG";
+              const isBear =
+                ai?.direction === "SHORT" ||
+                ai?.direction === "BEARISH" ||
+                selectedTrade.direction === "SHORT";
+              const dirDisplay = isBull
+                ? "BULLISH (LONG)"
+                : isBear
+                ? "BEARISH (SHORT)"
+                : "NOT DETECTED";
+
+              const fmtPx = (v: number | null | undefined) =>
+                v != null
+                  ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                  : null;
+
+              return (
+                <div className="p-5 space-y-4 font-mono text-xs">
+                  <SheetHeader className="p-0 border-b border-zinc-800/80 pb-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <SheetTitle className="text-sm font-bold text-zinc-100 flex flex-wrap items-center gap-2">
+                          <span>{selectedTrade.tradeDate}</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-900 border border-zinc-800 text-zinc-300">
+                            {selectedTrade.authorName || (selectedTrade.isOwner ? "You" : "Member")}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                              selectedTrade.actualPnlDollars >= 0
+                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                            }`}
+                          >
+                            {selectedTrade.overlayColor || (selectedTrade.actualPnlDollars >= 0 ? "GREEN" : "RED")}
+                          </span>
+                        </SheetTitle>
+                        <SheetDescription className="text-zinc-500 text-[11px] mt-0.5">
+                          {selectedTrade.rawOcrText
+                            ? `Overlay note: ${selectedTrade.rawOcrText}`
+                            : "Saved trade chart"}
+                        </SheetDescription>
+                      </div>
+
+                      <div className="text-right tabular-nums pr-6">
+                        <div
+                          className={`text-base font-bold ${
+                            selectedTrade.actualPnlDollars >= 0 ? "text-emerald-400" : "text-rose-400"
                           }`}
                         >
-                          {selectedTrade.overlayColor || (selectedTrade.actualPnlDollars >= 0 ? "GREEN" : "RED")} OVERLAY
-                        </span>
-                      </SheetTitle>
-                      <SheetDescription className="text-zinc-500 text-[11px] mt-0.5">
-                        {selectedTrade.rawOcrText
-                          ? `Detected overlay text: ${selectedTrade.rawOcrText}`
-                          : "Saved trade screenshot"}
-                      </SheetDescription>
-                    </div>
-
-                    <div className="text-right tabular-nums pr-6">
-                      <div
-                        className={`text-base font-bold ${
-                          selectedTrade.actualPnlDollars >= 0 ? "text-emerald-400" : "text-rose-400"
-                        }`}
-                      >
-                        {selectedTrade.actualPnlDollars >= 0 ? "+" : "-"}$
-                        {Math.abs(selectedTrade.actualPnlDollars).toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
+                          {selectedTrade.actualPnlDollars >= 0 ? "+" : "-"}$
+                          {Math.abs(selectedTrade.actualPnlDollars).toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </SheetHeader>
+                  </SheetHeader>
 
-                {(selectedTrade.screenshotSignedUrl || selectedTrade.screenshotDataUrl) ? (
-                  <div className="space-y-1.5">
-                    <span className="font-semibold text-zinc-400 uppercase text-[10px] tracking-wider block">
-                      Trade Screenshot
-                    </span>
-                    <div className="rounded-lg border border-zinc-800/80 overflow-hidden bg-black p-1">
-                      <img
-                        src={selectedTrade.screenshotSignedUrl || selectedTrade.screenshotDataUrl}
-                        alt="Saved trade screenshot"
-                        className="w-full max-h-[460px] object-contain rounded"
-                      />
+                  {/* SIMPLE AI CHART METRICS CARD: Entry, Direction, SL, TP */}
+                  <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
+                        <Sparkles className="w-3 h-3 text-emerald-400" />
+                        <span>AI Chart Read</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => runAnalyzeTrade(selectedTrade, true)}
+                        disabled={analyzingTradeId === selectedTrade.id}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 ${analyzingTradeId === selectedTrade.id ? "animate-spin" : ""}`}
+                        />
+                        <span>{analyzingTradeId === selectedTrade.id ? "Reading..." : "Re-read"}</span>
+                      </button>
                     </div>
-                  </div>
-                ) : (
-                  <div className="p-4 rounded bg-zinc-900/50 border border-zinc-800 text-zinc-500 flex items-center space-x-2">
-                    <ImageIcon className="w-4 h-4" />
-                    <span>No screenshot preview available for this entry.</span>
-                  </div>
-                )}
 
-                {selectedTrade.notes && (
-                  <div className="p-3 rounded bg-zinc-900/60 border border-zinc-800 text-zinc-300 font-sans text-xs">
-                    {selectedTrade.notes}
-                  </div>
-                )}
+                    {analyzingTradeId === selectedTrade.id ? (
+                      <div className="py-3 flex items-center gap-2 text-zinc-400 text-xs">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                        <span>Reading price axis, entry time &amp; green/red SL/TP box...</span>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 tabular-nums">
+                        <div className="rounded bg-zinc-950/80 border border-zinc-800/80 p-2">
+                          <span className="text-[10px] text-zinc-500 uppercase block">Entry</span>
+                          <span className="text-xs font-bold text-zinc-100">
+                            {entryTimeDisplay}
+                            {fmtPx(entryPx) ? ` · ${fmtPx(entryPx)}` : ""}
+                          </span>
+                        </div>
 
-                {auditMap[selectedTrade.tradeDate]?.prediction && (
-                  <div className="p-3 rounded bg-zinc-900/60 border border-zinc-800 space-y-1 text-xs font-sans">
-                    <span className="font-mono text-[10px] uppercase text-zinc-500 block">
-                      MinBook Frozen Call ({selectedTrade.tradeDate})
-                    </span>
-                    <div className="text-zinc-200 font-medium">
-                      {auditMap[selectedTrade.tradeDate].prediction.biasVerdict}
-                    </div>
-                    {auditMap[selectedTrade.tradeDate].grade && (
-                      <div className="text-[11px] text-zinc-400 font-mono">
-                        09:30–10:00 Open: {auditMap[selectedTrade.tradeDate].grade!.openPrice930.toFixed(1)} • Range:{" "}
-                        {auditMap[selectedTrade.tradeDate].grade!.windowLow.toFixed(1)}–
-                        {auditMap[selectedTrade.tradeDate].grade!.windowHigh.toFixed(1)} • Result:{" "}
-                        {auditMap[selectedTrade.tradeDate].grade!.biasCorrect ? "CORRECT" : "MISSED"}
+                        <div className="rounded bg-zinc-950/80 border border-zinc-800/80 p-2">
+                          <span className="text-[10px] text-zinc-500 uppercase block">Direction</span>
+                          <span
+                            className={`text-xs font-bold ${
+                              isBull ? "text-emerald-400" : isBear ? "text-rose-400" : "text-zinc-300"
+                            }`}
+                          >
+                            {dirDisplay}
+                          </span>
+                        </div>
+
+                        <div className="rounded bg-zinc-950/80 border border-zinc-800/80 p-2">
+                          <span className="text-[10px] text-zinc-500 uppercase block">SL</span>
+                          <span className="text-xs font-bold text-rose-400">
+                            {slPts != null || fmtPx(slPx)
+                              ? `${slPts != null ? `${slPts} pts` : "—"}${fmtPx(slPx) ? ` · ${fmtPx(slPx)}` : ""}`
+                              : "—"}
+                          </span>
+                        </div>
+
+                        <div className="rounded bg-zinc-950/80 border border-zinc-800/80 p-2">
+                          <span className="text-[10px] text-zinc-500 uppercase block">TP</span>
+                          <span className="text-xs font-bold text-emerald-400">
+                            {tpPts != null || fmtPx(tpPx)
+                              ? `${tpPts != null ? `${tpPts} pts` : "—"}${fmtPx(tpPx) ? ` · ${fmtPx(tpPx)}` : ""}`
+                              : "—"}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {analyzeNotice && (
+                      <div className="text-[11px] text-amber-300 font-sans">
+                        {analyzeNotice}{" "}
+                        <Link href="/chat" className="underline text-amber-200">
+                          Open Chat
+                        </Link>
+                      </div>
+                    )}
+
+                    {ai?.summary && (
+                      <div className="text-[11px] text-zinc-400 font-sans leading-snug">
+                        {ai.summary}
                       </div>
                     )}
                   </div>
-                )}
 
-                <div className="pt-2 border-t border-zinc-800/80 flex justify-end font-sans">
-                  <button
-                    onClick={() => handleDeleteTrade(selectedTrade.id)}
-                    className="px-3 py-1.5 rounded bg-zinc-900 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-800 hover:border-rose-900/60 text-xs transition-colors flex items-center space-x-1.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete Screenshot</span>
-                  </button>
+                  {(selectedTrade.screenshotSignedUrl || selectedTrade.screenshotDataUrl) ? (
+                    <div className="space-y-1.5">
+                      <span className="font-semibold text-zinc-400 uppercase text-[10px] tracking-wider block">
+                        Trade Screenshot
+                      </span>
+                      <div className="rounded-lg border border-zinc-800/80 overflow-hidden bg-black p-1">
+                        <img
+                          src={selectedTrade.screenshotSignedUrl || selectedTrade.screenshotDataUrl}
+                          alt="Saved trade screenshot"
+                          className="w-full max-h-[460px] object-contain rounded"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded bg-zinc-900/50 border border-zinc-800 text-zinc-500 flex items-center space-x-2">
+                      <ImageIcon className="w-4 h-4" />
+                      <span>No screenshot preview available for this entry.</span>
+                    </div>
+                  )}
+
+                  {selectedTrade.isOwner !== false && (
+                    <div className="p-2.5 rounded bg-zinc-900/50 border border-zinc-800/80 flex items-center justify-between gap-2">
+                      <span className="text-[10px] uppercase text-zinc-500">Fix P&amp;L ($)</span>
+                      <div className="flex items-center gap-1.5">
+                        {ai?.pnlDollars != null && ai.pnlDollars !== selectedTrade.actualPnlDollars && (
+                          <button
+                            type="button"
+                            onClick={() => handleSaveEditedPnl(ai.pnlDollars!)}
+                            disabled={savingPnlEdit}
+                            className="px-2 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]"
+                          >
+                            Apply AI (${ai.pnlDollars})
+                          </button>
+                        )}
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={editingPnl}
+                          onChange={(e) => setEditingPnl(e.target.value)}
+                          className="w-24 bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-100 tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveEditedPnl()}
+                          disabled={savingPnlEdit}
+                          className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-sans"
+                        >
+                          {savingPnlEdit ? "..." : "Save"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedTrade.notes && (
+                    <div className="p-3 rounded bg-zinc-900/60 border border-zinc-800 text-zinc-300 font-sans text-xs">
+                      {selectedTrade.notes}
+                    </div>
+                  )}
+
+                  {auditMap[selectedTrade.tradeDate]?.prediction && (
+                    <div className="p-3 rounded bg-zinc-900/60 border border-zinc-800 space-y-1 text-xs font-sans">
+                      <span className="font-mono text-[10px] uppercase text-zinc-500 block">
+                        MinBook Frozen Call ({selectedTrade.tradeDate})
+                      </span>
+                      <div className="text-zinc-200 font-medium">
+                        {auditMap[selectedTrade.tradeDate].prediction.biasVerdict}
+                      </div>
+                      {auditMap[selectedTrade.tradeDate].grade && (
+                        <div className="text-[11px] text-zinc-400 font-mono">
+                          09:30–10:00 Open: {auditMap[selectedTrade.tradeDate].grade!.openPrice930.toFixed(1)} • Range:{" "}
+                          {auditMap[selectedTrade.tradeDate].grade!.windowLow.toFixed(1)}–
+                          {auditMap[selectedTrade.tradeDate].grade!.windowHigh.toFixed(1)} • Result:{" "}
+                          {auditMap[selectedTrade.tradeDate].grade!.biasCorrect ? "CORRECT" : "MISSED"}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {selectedTrade.isOwner !== false && (
+                    <div className="pt-2 border-t border-zinc-800/80 flex justify-end font-sans">
+                      <button
+                        onClick={() => handleDeleteTrade(selectedTrade.id)}
+                        className="px-3 py-1.5 rounded bg-zinc-900 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-400 border border-zinc-800 hover:border-rose-900/60 text-xs transition-colors flex items-center space-x-1.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Screenshot</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </SheetContent>
         </Sheet>
       </main>

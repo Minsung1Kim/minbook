@@ -14,6 +14,7 @@ export interface OverlayDetectionResult {
   confidence: "HIGH" | "MEDIUM" | "LOW";
   overlayCropDataUrl?: string;
   method: "COLOR_OVERLAY_OCR" | "FULL_IMAGE_OCR" | "GEMINI_VISION" | "MANUAL";
+  aiMetrics?: import("@/types/app").JournalAiMetrics | null;
 }
 
 /**
@@ -103,9 +104,10 @@ export function parsePnlFromText(
     }
   }
 
-  // Final fallback if inside a confirmed colored overlay: standalone number < 15000 with 2 decimals or integer
+  // Final fallback if inside a confirmed colored overlay: require explicit decimals (e.g. "420.00")
+  // so random chart integers like "1" ("1m" / "1 indicator") or "16" never match as P&L.
   if (candidates.length === 0 && colorHint !== "UNKNOWN") {
-    const numRegex = /\b([0-9]{1,3}(?:,[0-9]{3})*(?:\.\d{1,2})?|[0-9]+(?:\.\d{1,2})?)\b/g;
+    const numRegex = /\b([0-9]{1,3}(?:,[0-9]{3})*\.\d{2}|[0-9]+\.\d{2})\b/g;
     while ((m = numRegex.exec(stripped)) !== null) {
       const num = parseFloat(m[1].replace(/,/g, ""));
       // Skip 5-digit NQ index prices (~15000-35000) when no $ sign is present
@@ -445,7 +447,7 @@ export async function extractPnlFromScreenshot(
       }
     }
 
-    // 2. Fallback: Check optional server Gemini Vision if configured
+    // 2. Check server Gemini Vision (reads TradingView green/red boxes, entry time, SL/TP, and P&L)
     try {
       const apiRes = await fetch("/api/journal/analyze", {
         method: "POST",
@@ -454,14 +456,16 @@ export async function extractPnlFromScreenshot(
       });
       if (apiRes.ok) {
         const apiJson = await apiRes.json();
-        if (apiJson.success && typeof apiJson.analysis?.pnlDollars === "number") {
+        const ai = apiJson.aiMetrics || apiJson.analysis;
+        if (apiJson.success && ai) {
           return {
-            pnlDollars: apiJson.analysis.pnlDollars,
-            overlayColor: apiJson.analysis.overlayColor || (apiJson.analysis.pnlDollars >= 0 ? "GREEN" : "RED"),
-            rawText: apiJson.analysis.rawText || `$${apiJson.analysis.pnlDollars}`,
-            confidence: apiJson.analysis.confidence || "HIGH",
+            pnlDollars: typeof ai.pnlDollars === "number" ? ai.pnlDollars : null,
+            overlayColor: ai.overlayColor || (typeof ai.pnlDollars === "number" ? (ai.pnlDollars >= 0 ? "GREEN" : "RED") : "UNKNOWN"),
+            rawText: ai.rawText || (typeof ai.pnlDollars === "number" ? `$${ai.pnlDollars}` : ai.summary || ""),
+            confidence: ai.confidence || "HIGH",
             overlayCropDataUrl: regions[0] ? buildRawColorCropPreview(canvas, regions[0]) : undefined,
-            method: "GEMINI_VISION"
+            method: "GEMINI_VISION",
+            aiMetrics: ai
           };
         }
       }

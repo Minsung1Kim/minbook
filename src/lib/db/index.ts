@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { UserProfile, TradeLogEntry, JournalAnalytics, SavedDailyBrief, ChecklistState } from "../../types/app";
+import { UserProfile, TradeLogEntry, JournalAnalytics, JournalAiMetrics, SavedDailyBrief, ChecklistState } from "../../types/app";
 import { ScalpJournalTrade } from "../../types/chat";
 import { OpenBriefData } from "../../types/market";
 
@@ -173,6 +173,9 @@ export function getDb(): DatabaseSync {
     if (!colNames.has("raw_ocr_text")) db.exec("ALTER TABLE trades ADD COLUMN raw_ocr_text TEXT DEFAULT NULL;");
     if (!colNames.has("ocr_confidence")) db.exec("ALTER TABLE trades ADD COLUMN ocr_confidence TEXT DEFAULT NULL;");
     if (!colNames.has("screenshot_data")) db.exec("ALTER TABLE trades ADD COLUMN screenshot_data TEXT DEFAULT NULL;");
+    if (!colNames.has("stop_pts")) db.exec("ALTER TABLE trades ADD COLUMN stop_pts REAL DEFAULT NULL;");
+    if (!colNames.has("tp1_pts")) db.exec("ALTER TABLE trades ADD COLUMN tp1_pts REAL DEFAULT NULL;");
+    if (!colNames.has("ai_coaching_json")) db.exec("ALTER TABLE trades ADD COLUMN ai_coaching_json TEXT DEFAULT NULL;");
   } catch (err) {
     console.warn("Notice: trades table migration:", err);
   }
@@ -282,9 +285,20 @@ export function getTrades(userId?: string): TradeLogEntry[] {
 
   const rows = (userId ? db.prepare(query).all(userId) : db.prepare(query).all()) as any[];
 
-  return rows.map((r) => ({
+  return rows.map((r) => {
+    let parsedAi: JournalAiMetrics | undefined = undefined;
+    if (r.ai_coaching_json) {
+      try {
+        parsedAi = JSON.parse(r.ai_coaching_json);
+      } catch {
+        parsedAi = undefined;
+      }
+    }
+    return {
     id: r.id,
     userId: r.user_id,
+    authorName: r.user_id === "default" ? "You" : r.user_id,
+    isOwner: true,
     tradeDate: r.trade_date,
     symbol: r.symbol,
     direction: r.direction,
@@ -292,6 +306,8 @@ export function getTrades(userId?: string): TradeLogEntry[] {
     stopPrice: r.stop_price,
     targetPrice: r.target_price,
     exitPrice: r.exit_price,
+    stopPts: r.stop_pts ?? parsedAi?.stopPts ?? undefined,
+    tpPts: r.tp1_pts ?? parsedAi?.tpPts ?? undefined,
     worstPrice: r.worst_price ?? undefined,
     bestPrice: r.best_price ?? undefined,
     contracts: r.contracts,
@@ -320,8 +336,75 @@ export function getTrades(userId?: string): TradeLogEntry[] {
     ocrConfidence: r.ocr_confidence ?? undefined,
     screenshotDataUrl: r.screenshot_data ?? undefined,
     screenshotSignedUrl: r.screenshot_data ?? undefined,
+    aiMetrics: parsedAi,
     createdAt: r.created_at
-  }));
+  };
+  });
+}
+
+export function getSqliteTradeById(id: string): TradeLogEntry | null {
+  const db = getDb();
+  const rows = getTrades();
+  return rows.find((t) => t.id === id) || null;
+}
+
+export function updateSqliteTradeAiMetrics(
+  id: string,
+  aiMetrics: JournalAiMetrics,
+  options?: { updatePnl?: boolean }
+): TradeLogEntry | null {
+  const db = getDb();
+  const dir =
+    aiMetrics.direction === "LONG" || aiMetrics.direction === "BULLISH"
+      ? "LONG"
+      : aiMetrics.direction === "SHORT" || aiMetrics.direction === "BEARISH"
+      ? "SHORT"
+      : null;
+
+  db.prepare(`
+    UPDATE trades
+    SET
+      direction = COALESCE(?, direction),
+      entry_time_et = CASE WHEN COALESCE(?, '') <> '' THEN ? ELSE entry_time_et END,
+      entry_price = CASE WHEN ? IS NOT NULL AND ? > 0 THEN ? ELSE entry_price END,
+      stop_price = CASE WHEN ? IS NOT NULL AND ? > 0 THEN ? ELSE stop_price END,
+      stop_pts = COALESCE(?, stop_pts),
+      target_price = CASE WHEN ? IS NOT NULL AND ? > 0 THEN ? ELSE target_price END,
+      tp1_pts = COALESCE(?, tp1_pts),
+      ai_coaching_json = ?,
+      actual_pnl_dollars = CASE WHEN ? = 1 AND ? IS NOT NULL THEN ? ELSE actual_pnl_dollars END,
+      stopped_out = CASE WHEN ? = 1 AND ? IS NOT NULL THEN CASE WHEN ? < 0 THEN 1 ELSE 0 END ELSE stopped_out END,
+      overlay_color = CASE WHEN ? = 1 AND ? IN ('GREEN', 'RED', 'UNKNOWN') THEN ? ELSE overlay_color END
+    WHERE id = ?
+  `).run(
+    dir,
+    aiMetrics.entryTimeET ?? "",
+    aiMetrics.entryTimeET ?? "",
+    aiMetrics.entryPrice ?? null,
+    aiMetrics.entryPrice ?? null,
+    aiMetrics.entryPrice ?? null,
+    aiMetrics.stopPrice ?? null,
+    aiMetrics.stopPrice ?? null,
+    aiMetrics.stopPrice ?? null,
+    aiMetrics.stopPts ?? null,
+    aiMetrics.targetPrice ?? null,
+    aiMetrics.targetPrice ?? null,
+    aiMetrics.targetPrice ?? null,
+    aiMetrics.tpPts ?? null,
+    JSON.stringify(aiMetrics),
+    options?.updatePnl ? 1 : 0,
+    aiMetrics.pnlDollars ?? null,
+    aiMetrics.pnlDollars ?? null,
+    options?.updatePnl ? 1 : 0,
+    aiMetrics.pnlDollars ?? null,
+    aiMetrics.pnlDollars ?? null,
+    options?.updatePnl ? 1 : 0,
+    aiMetrics.overlayColor ?? "UNKNOWN",
+    aiMetrics.overlayColor ?? "UNKNOWN",
+    id
+  );
+
+  return getSqliteTradeById(id);
 }
 
 export function addTrade(trade: Omit<TradeLogEntry, "id" | "createdAt">): TradeLogEntry {

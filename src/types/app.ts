@@ -13,9 +13,35 @@ export interface UserProfile {
   updatedAt: string;
 }
 
+export interface JournalAiMetrics {
+  entryTimeET?: string;
+  direction?: "LONG" | "SHORT" | "BULLISH" | "BEARISH" | "UNKNOWN";
+  biasLabel?: string;
+  entryPrice?: number | null;
+  stopPrice?: number | null;
+  stopPts?: number | null;
+  targetPrice?: number | null;
+  tpPts?: number | null;
+  pnlDollars?: number | null;
+  overlayColor?: "GREEN" | "RED" | "UNKNOWN";
+  confidence?: "HIGH" | "MEDIUM" | "LOW";
+  rawText?: string;
+  summary?: string;
+  analyzedAt?: string;
+}
+
+export interface JournalMember {
+  userId: string;
+  displayName: string;
+  isCurrentUser: boolean;
+  tradeCount: number;
+}
+
 export interface TradeLogEntry {
   id: string;
   userId: string;
+  authorName?: string;
+  isOwner?: boolean;
   tradeDate: string; // YYYY-MM-DD
   symbol: "NQ" | "MNQ";
   direction: "LONG" | "SHORT" | "SCREENSHOT";
@@ -23,6 +49,8 @@ export interface TradeLogEntry {
   stopPrice: number;
   targetPrice: number;
   exitPrice: number;
+  stopPts?: number;
+  tpPts?: number;
   worstPrice?: number; // Lowest price during trade (Long) or highest price (Short)
   bestPrice?: number; // Highest price during trade (Long) or lowest price (Short)
   contracts: number;
@@ -54,6 +82,7 @@ export interface TradeLogEntry {
   sessionBarsJson?: string;
   screenshotPath?: string;
   screenshotSignedUrl?: string;
+  aiMetrics?: JournalAiMetrics;
   createdAt: string;
 }
 

@@ -398,6 +398,8 @@ export default function MinBookChart({
   const [pendingTextValue, setPendingTextValue] = useState<string>("");
   const textInputRef = useRef<HTMLInputElement | null>(null);
   const barTimesRef = useRef<number[]>([]);
+  const viewportKeyRef = useRef<string>("");
+  const prevBarCountRef = useRef<number>(0);
   const intervalSecRef = useRef<number>(900);
   const isDraggingRectRef = useRef<boolean>(false);
   const chartNavDisabledRef = useRef<boolean>(false);
@@ -886,6 +888,8 @@ export default function MinBookChart({
       userHLineRefs.current = [];
       userHLineMapRef.current = {};
       focusedLineRef.current = null;
+      viewportKeyRef.current = "";
+      prevBarCountRef.current = 0;
     };
   }, [isTwapMode]);
 
@@ -900,6 +904,16 @@ export default function MinBookChart({
     // Sanitize candles: strictly ascending Unix seconds, deduplicated
     const candleData = sanitizeCandleBars(activeBars);
     if (candleData.length === 0) return;
+
+    const targetViewportKey = `${selectedInstrument}_${timeframe}_${sessionScope}_${replayCutoffMs ?? "live"}_${isTwapMode}`;
+    const isSameContext = viewportKeyRef.current === targetViewportKey;
+    const savedRange = isSameContext
+      ? chartRef.current.timeScale().getVisibleLogicalRange()
+      : null;
+    const wasNearLiveEdge =
+      savedRange !== null &&
+      prevBarCountRef.current > 0 &&
+      savedRange.to >= prevBarCountRef.current - 3;
 
     candleSeriesRef.current.setData(candleData);
 
@@ -1109,19 +1123,26 @@ export default function MinBookChart({
       markersPluginRef.current = createSeriesMarkers(candleSeriesRef.current, markers);
     }
 
-    // Focus recent ~140 candles on 1m/3m/5m/1h/4h when lookbacks are long so candles stay crisp and scalper-readable
-    if (
-      (timeframe === "1m" || timeframe === "3m" || timeframe === "5m" || timeframe === "1h" || timeframe === "4h") &&
-      candleData.length > 150
-    ) {
-      chartRef.current.timeScale().setVisibleLogicalRange({
-        from: candleData.length - 140,
-        to: candleData.length + 6
-      });
-    } else {
-      chartRef.current.timeScale().fitContent();
+    // Only auto-position viewport on initial load or deliberate instrument/timeframe/scope/replay change.
+    // During live 5s/10s polling refreshes, keep the user's scrolled lookback intact so panning never snaps back.
+    if (!isSameContext) {
+      if (
+        (timeframe === "1m" || timeframe === "3m" || timeframe === "5m" || timeframe === "1h" || timeframe === "4h") &&
+        candleData.length > 150
+      ) {
+        chartRef.current.timeScale().setVisibleLogicalRange({
+          from: candleData.length - 140,
+          to: candleData.length + 6
+        });
+      } else {
+        chartRef.current.timeScale().fitContent();
+      }
+      viewportKeyRef.current = targetViewportKey;
+    } else if (savedRange !== null && !wasNearLiveEdge) {
+      chartRef.current.timeScale().setVisibleLogicalRange(savedRange);
     }
-  }, [activeBars, timeframe, replayCutoffMs, replayLabel, isTwapMode, layers.footprint, layers.smt, brief.footprint, brief.sessionMetrics.smtDivergence]);
+    prevBarCountRef.current = candleData.length;
+  }, [activeBars, selectedInstrument, timeframe, sessionScope, replayCutoffMs, replayLabel, isTwapMode, layers.footprint, layers.smt, brief.footprint, brief.sessionMetrics.smtDivergence]);
 
   // Update Chart Timezone Localization dynamically when user switches ET / CT / PT
   useEffect(() => {

@@ -104,10 +104,11 @@ export async function getJournalFeed(filterUserId?: string): Promise<{
         return a.displayName.localeCompare(b.displayName);
       });
 
-    const filteredRows =
-      filterUserId && filterUserId !== "all"
-        ? (allRows || []).filter((r) => r.user_id === filterUserId)
-        : allRows || [];
+    const resolvedTargetUserId =
+      !filterUserId || filterUserId === "me" ? user.id : filterUserId;
+    const filteredRows = (allRows || []).filter(
+      (r) => r.user_id === resolvedTargetUserId
+    );
 
     const trades: TradeLogEntry[] = [];
     for (const r of filteredRows) {
@@ -183,7 +184,9 @@ export async function getJournalFeed(filterUserId?: string): Promise<{
   }
 
   // Local SQLite fallback
-  const localTrades = getSqliteTrades(filterUserId && filterUserId !== "all" ? filterUserId : undefined);
+  const targetLocalId =
+    !filterUserId || filterUserId === "me" ? "default" : filterUserId;
+  const localTrades = getSqliteTrades(targetLocalId === "all" ? undefined : targetLocalId);
   const allLocal = getSqliteTrades();
   const counts = new Map<string, number>();
   for (const t of allLocal) {

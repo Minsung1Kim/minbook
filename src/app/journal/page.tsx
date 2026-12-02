@@ -47,9 +47,10 @@ export function JournalPage() {
   const [notes, setNotes] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Shared platform members & selected filter
+  // Platform member switcher (strictly one trader's journal at a time; defaults to "You")
   const [members, setMembers] = useState<JournalMember[]>([]);
-  const [selectedMemberId, setSelectedMemberId] = useState<string>("all");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [selectedMemberId, setSelectedMemberId] = useState<string>("me");
 
   // Selected row for right-side drawer + AI chart analysis
   const [selectedTrade, setSelectedTrade] = useState<TradeLogEntry | null>(null);
@@ -135,12 +136,15 @@ export function JournalPage() {
 
   const fetchJournal = useCallback(async (memberFilter = selectedMemberId) => {
     try {
-      const qs = memberFilter && memberFilter !== "all" ? `?memberId=${encodeURIComponent(memberFilter)}` : "";
+      const qs = `?memberId=${encodeURIComponent(memberFilter || "me")}`;
       const res = await fetch(`/api/journal${qs}`);
       const json = await res.json();
       if (json.success) {
         setTrades(json.trades || []);
         setAnalytics(json.analytics || null);
+        if (json.currentUserId) {
+          setCurrentUserId(json.currentUserId);
+        }
         if (Array.isArray(json.members)) {
           setMembers(json.members);
         }
@@ -357,11 +361,54 @@ export function JournalPage() {
   const avgWin = analytics?.avgWinDollars ?? 0;
   const avgLoss = analytics?.avgLossDollars ?? 0;
 
+  const isViewingOwnJournal =
+    selectedMemberId === "me" ||
+    (currentUserId !== null && selectedMemberId === currentUserId);
+  const activeMember = members.find((m) =>
+    selectedMemberId === "me" ? m.isCurrentUser : m.userId === selectedMemberId
+  );
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
       <Header selectedInstrument={symbol} onSelectInstrument={(inst) => setSymbol(inst)} />
 
       <main className="flex-1 max-w-[1640px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 space-y-3.5">
+        {/* 0. USER JOURNAL SWITCHER ([You] vs Other Platform Users) */}
+        {members.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-zinc-500 mr-0.5" />
+              {members.map((m) => {
+                const isActive =
+                  selectedMemberId === "me" ? m.isCurrentUser : selectedMemberId === m.userId;
+                return (
+                  <button
+                    key={m.userId}
+                    type="button"
+                    onClick={() => {
+                      setSelectedTrade(null);
+                      setSelectedMemberId(m.isCurrentUser ? "me" : m.userId);
+                    }}
+                    className={`px-2.5 py-1 rounded text-[11px] border transition-colors ${
+                      isActive
+                        ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-semibold"
+                        : "bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700"
+                    }`}
+                  >
+                    {m.displayName}
+                    {m.isCurrentUser ? " (You)" : ""} · {m.tradeCount}
+                  </button>
+                );
+              })}
+            </div>
+            {!isViewingOwnJournal && activeMember && (
+              <span className="text-[11px] font-sans text-zinc-400">
+                Viewing <span className="text-zinc-200 font-medium">{activeMember.displayName}&apos;s</span> log (read-only)
+              </span>
+            )}
+          </div>
+        )}
+
         {/* 1. COMPACT SUMMARY BAR */}
         <div className="px-4 py-3 rounded-lg bg-zinc-900/70 border border-zinc-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3 font-mono text-xs">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-5 w-full lg:w-auto">
@@ -413,7 +460,8 @@ export function JournalPage() {
           </span>
         </div>
 
-        {/* 2. SCREENSHOT DROP / CMD+V PASTE / UPLOAD AREA */}
+        {/* 2. SCREENSHOT DROP / CMD+V PASTE / UPLOAD AREA (Own Journal Only) */}
+        {isViewingOwnJournal && (
         <div
           onDrop={handleDrop}
           onDragOver={(e) => e.preventDefault()}
@@ -602,49 +650,18 @@ export function JournalPage() {
             </form>
           )}
         </div>
+        )}
 
-        {/* 3. SCREENSHOT P&L LEDGER TABLE + PLATFORM MEMBER SWITCHER */}
+        {/* 3. SCREENSHOT P&L LEDGER TABLE */}
         <div className="rounded-lg bg-zinc-900/70 border border-zinc-800/80 overflow-hidden font-mono">
-          <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-zinc-400 uppercase tracking-wider text-[11px]">
-                Shared Journal ({trades.length})
-              </span>
-
-              {members.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1 ml-1">
-                  <Users className="w-3.5 h-3.5 text-zinc-500 mr-0.5" />
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMemberId("all")}
-                    className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
-                      selectedMemberId === "all"
-                        ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-semibold"
-                        : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200"
-                    }`}
-                  >
-                    All ({members.reduce((sum, m) => sum + m.tradeCount, 0)})
-                  </button>
-                  {members.map((m) => (
-                    <button
-                      key={m.userId}
-                      type="button"
-                      onClick={() => setSelectedMemberId(m.userId)}
-                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
-                        selectedMemberId === m.userId
-                          ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-semibold"
-                          : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200"
-                      }`}
-                    >
-                      {m.displayName}
-                      {m.isCurrentUser ? " (You)" : ""} · {m.tradeCount}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+          <div className="px-4 py-2.5 border-b border-zinc-800/80 bg-zinc-950/60 flex items-center justify-between text-xs">
+            <span className="font-semibold text-zinc-400 uppercase tracking-wider text-[11px]">
+              {isViewingOwnJournal
+                ? `Your P&L Ledger (${trades.length})`
+                : `${activeMember?.displayName || "User"}'s P&L Ledger (${trades.length})`}
+            </span>
             <span className="text-zinc-500 text-[11px] font-sans">
-              Click any entry to inspect &amp; auto-read setup metrics
+              Click any row to inspect &amp; auto-read setup metrics
             </span>
           </div>
 
@@ -652,8 +669,7 @@ export function JournalPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-zinc-950/80 text-zinc-500 text-[10px] uppercase tracking-wider border-b border-zinc-800/80">
                 <tr>
-                  <th className="py-2.5 px-4">Trader</th>
-                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-4">Date</th>
                   <th className="py-2.5 px-3">Direction</th>
                   <th className="py-2.5 px-3">Entry</th>
                   <th className="py-2.5 px-3">SL / TP</th>
@@ -665,14 +681,20 @@ export function JournalPage() {
               <tbody className="divide-y divide-zinc-800/60 tabular-nums">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-zinc-500 font-mono text-xs">
+                    <td colSpan={7} className="py-8 text-center text-zinc-500 font-mono text-xs">
                       Loading journal entries...
                     </td>
                   </tr>
                 ) : trades.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-zinc-500 font-sans text-xs">
-                      No screenshots saved yet for this view. Drop or paste (<kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px]">Cmd+V</kbd>) your first screenshot above.
+                    <td colSpan={7} className="py-8 text-center text-zinc-500 font-sans text-xs">
+                      {isViewingOwnJournal ? (
+                        <>
+                          No screenshots saved yet. Drop or paste (<kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px]">Cmd+V</kbd>) your first screenshot above.
+                        </>
+                      ) : (
+                        <>No journal entries logged by {activeMember?.displayName || "this user"} yet.</>
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -704,11 +726,7 @@ export function JournalPage() {
                         onClick={() => handleSelectTrade(t)}
                         className="hover:bg-zinc-800/50 transition-colors cursor-pointer group"
                       >
-                        <td className="py-3 px-4 text-zinc-300 font-medium">
-                          {t.authorName || (t.isOwner ? "You" : "Member")}
-                        </td>
-
-                        <td className="py-3 px-3 text-zinc-200 font-medium">
+                        <td className="py-3 px-4 text-zinc-200 font-medium">
                           {t.tradeDate}
                         </td>
 

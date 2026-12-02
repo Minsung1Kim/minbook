@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const feed = await getJournalFeed(memberId);
+    const feed = await getJournalFeed(memberId || "me");
     const analytics = computeJournalAnalyticsFromTrades(feed.trades);
 
     return NextResponse.json({
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
       screenshotData
     );
 
-    const feed = await getJournalFeed();
+    const feed = await getJournalFeed("me");
     const analytics = computeJournalAnalyticsFromTrades(feed.trades);
 
     return NextResponse.json({
@@ -231,7 +231,7 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    const feed = await getJournalFeed();
+    const feed = await getJournalFeed("me");
     const analytics = computeJournalAnalyticsFromTrades(feed.trades);
     return NextResponse.json({
       success: true,

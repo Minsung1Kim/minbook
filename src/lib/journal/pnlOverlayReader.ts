@@ -1,3 +1,5 @@
+import { buildRulerAnnotatedChart } from "./chartBoxDetector";
+
 export type OverlayColor = "GREEN" | "RED" | "UNKNOWN";
 
 export interface ParsedPnlMatch {
@@ -421,10 +423,18 @@ export async function extractPnlFromScreenshot(
 
     // 1. Run Gemini Vision first so TradingView green/red boxes, Entry, Direction, SL, TP, R:R & P&L are all read once at upload
     try {
+      const ruler = await buildRulerAnnotatedChart(imageDataUrl).catch(() => ({
+        box: null,
+        annotatedImageBase64: null
+      }));
       const apiRes = await fetch("/api/journal/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageBase64: imageDataUrl })
+        body: JSON.stringify({
+          imageBase64: imageDataUrl,
+          annotatedImageBase64: ruler.annotatedImageBase64 || undefined,
+          geometryHint: ruler.box || undefined
+        })
       });
       if (apiRes.ok) {
         const apiJson = await apiRes.json();

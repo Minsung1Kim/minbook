@@ -9,6 +9,7 @@ import {
   extractPnlFromScreenshot,
   OverlayDetectionResult,
 } from "@/lib/journal/pnlOverlayReader";
+import { buildRulerAnnotatedChart } from "@/lib/journal/chartBoxDetector";
 import {
   Trash2,
   ImageIcon,
@@ -172,15 +173,16 @@ export function JournalPage() {
 
   const hasExtractedAiMetrics = (t: TradeLogEntry): boolean => {
     const ai = t.aiMetrics;
+    if (!ai) return false;
+    if ((ai.extractorVersion ?? 1) < 2) return false;
     return Boolean(
-      ai &&
-        (ai.analyzedAt ||
-          ai.entryTimeET ||
-          ai.entryPrice ||
-          ai.stopPrice ||
-          ai.targetPrice ||
-          ai.rrRatio ||
-          (ai.direction && ai.direction !== "UNKNOWN"))
+      ai.analyzedAt ||
+        ai.entryTimeET ||
+        ai.entryPrice ||
+        ai.stopPrice ||
+        ai.targetPrice ||
+        ai.rrRatio ||
+        (ai.direction && ai.direction !== "UNKNOWN")
     );
   };
 
@@ -195,12 +197,22 @@ export function JournalPage() {
     setAnalyzeNotice(null);
 
     try {
+      const previewUrl = trade.screenshotSignedUrl || trade.screenshotDataUrl;
+      const ruler = previewUrl
+        ? await buildRulerAnnotatedChart(previewUrl).catch(() => ({
+            box: null,
+            annotatedImageBase64: null,
+          }))
+        : { box: null, annotatedImageBase64: null };
+
       const res = await fetch("/api/journal/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tradeId: trade.id,
           imageBase64: !trade.screenshotPath ? trade.screenshotDataUrl || undefined : undefined,
+          annotatedImageBase64: ruler.annotatedImageBase64 || undefined,
+          geometryHint: ruler.box || undefined,
         }),
       });
       const json = await res.json();

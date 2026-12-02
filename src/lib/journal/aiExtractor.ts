@@ -1,4 +1,5 @@
 import { JournalAiMetrics } from "@/types/app";
+import type { DetectedChartBox } from "./chartBoxDetector";
 
 function toFiniteNumber(val: unknown): number | null {
   if (typeof val === "number" && Number.isFinite(val)) return val;
@@ -15,25 +16,45 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+function snapQuarter(n: number): number {
+  return Math.round(n * 4) / 4;
+}
+
 /**
  * Normalizes Gemini Vision chart extraction output into clean, consistent trade metrics:
  * - Entry: [time]
  * - Direction: BULLISH (LONG) / BEARISH (SHORT)
  * - SL: [pts and price]
  * - TP: [pts and price]
+ *
+ * When pixel-level TradingView/Hyperprop green+red R:R box geometry is provided,
+ * enforces the detected direction and reconciles misread internal pills (such as FVG lines)
+ * against the true pixel proportion between outer TP and SL bounds.
  */
 export function normalizeExtractedJournalMetrics(
-  raw: Record<string, unknown> | null | undefined
+  raw: Record<string, unknown> | null | undefined,
+  geometryHint?: Partial<DetectedChartBox> | null
 ): JournalAiMetrics {
   const obj = raw || {};
   const rawDir = String(obj.direction || obj.bias || "").toUpperCase();
 
   let direction: JournalAiMetrics["direction"] = "UNKNOWN";
   let biasLabel = "UNKNOWN";
-  if (rawDir.includes("LONG") || rawDir.includes("BULL")) {
+  if (geometryHint?.direction === "LONG" || rawDir.includes("LONG") || rawDir.includes("BULL")) {
     direction = "LONG";
     biasLabel = "BULLISH (LONG)";
-  } else if (rawDir.includes("SHORT") || rawDir.includes("BEAR")) {
+  } else if (
+    geometryHint?.direction === "SHORT" ||
+    rawDir.includes("SHORT") ||
+    rawDir.includes("BEAR")
+  ) {
+    direction = "SHORT";
+    biasLabel = "BEARISH (SHORT)";
+  }
+  if (geometryHint?.direction === "LONG") {
+    direction = "LONG";
+    biasLabel = "BULLISH (LONG)";
+  } else if (geometryHint?.direction === "SHORT") {
     direction = "SHORT";
     biasLabel = "BEARISH (SHORT)";
   }
@@ -63,6 +84,19 @@ export function normalizeExtractedJournalMetrics(
     }
   }
 
+  // Enforce outer-bound monotonicity for explicit LONG / SHORT boxes
+  if (stopPrice !== null && targetPrice !== null) {
+    if (direction === "LONG" && targetPrice < stopPrice) {
+      const tmp = targetPrice;
+      targetPrice = stopPrice;
+      stopPrice = tmp;
+    } else if (direction === "SHORT" && stopPrice < targetPrice) {
+      const tmp = targetPrice;
+      targetPrice = stopPrice;
+      stopPrice = tmp;
+    }
+  }
+
   let stopPts = toFiniteNumber(obj.stopPts);
   let tpPts = toFiniteNumber(obj.tpPts);
 
@@ -76,6 +110,46 @@ export function normalizeExtractedJournalMetrics(
     tpPts = round2(Math.abs(targetPrice - entryPrice));
   } else if (tpPts !== null) {
     tpPts = round2(Math.abs(tpPts));
+  }
+
+  // Pixel-geometry reconciliation guard: if Gemini latched onto an internal FVG/support line
+  // while outer TP/SL bounds are clean, snap entryPrice to the exact pixel seam ratio.
+  let geometryReconciled = false;
+  const pixelRR =
+    geometryHint && typeof geometryHint.pixelRR === "number" && geometryHint.pixelRR > 0.1
+      ? geometryHint.pixelRR
+      : null;
+
+  if (
+    pixelRR !== null &&
+    (direction === "LONG" || direction === "SHORT") &&
+    targetPrice !== null &&
+    stopPrice !== null
+  ) {
+    const span = Math.abs(targetPrice - stopPrice);
+    if (span > 5) {
+      const lo = Math.min(stopPrice, targetPrice);
+      const hi = Math.max(stopPrice, targetPrice);
+      const outsideBounds = entryPrice === null || entryPrice <= lo || entryPrice >= hi;
+      const geminiRatio =
+        stopPts !== null && stopPts > 0 && tpPts !== null && tpPts > 0 ? tpPts / stopPts : null;
+      const ratioMismatch =
+        geminiRatio === null || Math.abs(geminiRatio - pixelRR) / pixelRR > 0.2;
+
+      if (outsideBounds || ratioMismatch) {
+        const redFrac = 1 / (1 + pixelRR);
+        const computedStopPts = snapQuarter(span * redFrac);
+        if (computedStopPts > 0 && computedStopPts < span) {
+          entryPrice =
+            direction === "LONG"
+              ? round2(stopPrice + computedStopPts)
+              : round2(stopPrice - computedStopPts);
+          stopPts = round2(Math.abs(entryPrice - stopPrice));
+          tpPts = round2(Math.abs(targetPrice - entryPrice));
+          geometryReconciled = true;
+        }
+      }
+    }
   }
 
   let rrRatio: number | null = null;
@@ -109,6 +183,13 @@ export function normalizeExtractedJournalMetrics(
     .trim()
     .slice(0, 32);
 
+  let summary = obj.summary ? String(obj.summary).slice(0, 220) : undefined;
+  if (geometryReconciled && entryPrice !== null && stopPts !== null && tpPts !== null && rrRatio !== null) {
+    const dirWord = direction === "LONG" ? "Long" : "Short";
+    const timePart = entryTimeET ? ` at ${entryTimeET}` : "";
+    summary = `${dirWord}${timePart} from ${entryPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} with ${stopPts} pt SL (${stopPrice?.toFixed(2)}), ${tpPts} pt TP (${targetPrice?.toFixed(2)}), 1:${rrRatio} R:R.`;
+  }
+
   return {
     entryTimeET: entryTimeET || undefined,
     direction,
@@ -123,7 +204,8 @@ export function normalizeExtractedJournalMetrics(
     overlayColor,
     confidence,
     rawText: obj.rawText ? String(obj.rawText).slice(0, 120) : undefined,
-    summary: obj.summary ? String(obj.summary).slice(0, 220) : undefined,
+    summary,
     analyzedAt: new Date().toISOString(),
+    extractorVersion: 2,
   };
 }

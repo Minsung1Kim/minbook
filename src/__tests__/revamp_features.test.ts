@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { parsePnlFromText } from "../lib/journal/pnlOverlayReader";
 import { normalizeExtractedJournalMetrics } from "../lib/journal/aiExtractor";
+import { detectRrBoxFromRgba } from "../lib/journal/chartBoxDetector";
 import { computeJournalAnalyticsFromTrades } from "../lib/db";
 import { buildPlainEnglishBrief } from "../lib/market/plainEnglishBrief";
 import { evaluateBiasAndRegime } from "../lib/market/regime";
@@ -687,6 +688,100 @@ describe("Revamped MinBook Features & Audit Integrity", () => {
       });
       expect(splitScore.direction).toBe("BULLISH");
       expect(splitScore.verdict).toBe("CONTINUATION FAVORED (BULLISH)");
+    });
+
+    it("detects TradingView green/red R:R box pixel geometry and reconciles misread internal pills", () => {
+      // (a) Synthetic 320x320 dark chart with a LONG box: green y=40..210 (171px), red y=211..269 (59px)
+      const width = 320;
+      const height = 320;
+      const rgbaLong = new Uint8Array(width * height * 4);
+      for (let i = 0; i < width * height; i++) {
+        rgbaLong[i * 4] = 12;
+        rgbaLong[i * 4 + 1] = 15;
+        rgbaLong[i * 4 + 2] = 20;
+        rgbaLong[i * 4 + 3] = 255;
+      }
+      for (let y = 40; y <= 269; y++) {
+        for (let x = 90; x <= 140; x++) {
+          const idx = (y * width + x) * 4;
+          if (y <= 210) {
+            // Shaded teal-green TP box
+            rgbaLong[idx] = 15;
+            rgbaLong[idx + 1] = 48;
+            rgbaLong[idx + 2] = 42;
+          } else {
+            // Shaded crimson-red SL box
+            rgbaLong[idx] = 48;
+            rgbaLong[idx + 1] = 18;
+            rgbaLong[idx + 2] = 22;
+          }
+        }
+      }
+      const longBox = detectRrBoxFromRgba(rgbaLong, width, height, 4);
+      expect(longBox).not.toBeNull();
+      expect(longBox?.direction).toBe("LONG");
+      expect(longBox?.greenHeightPx).toBe(171);
+      expect(longBox?.redHeightPx).toBe(58);
+      expect(longBox?.pixelRR).toBeCloseTo(2.95, 1);
+
+      // (b) Synthetic SHORT box: red y=50..89 (40px), green y=90..209 (120px)
+      const rgbaShort = new Uint8Array(width * height * 4);
+      for (let y = 50; y <= 209; y++) {
+        for (let x = 100; x <= 145; x++) {
+          const idx = (y * width + x) * 4;
+          if (y <= 89) {
+            rgbaShort[idx] = 50;
+            rgbaShort[idx + 1] = 18;
+            rgbaShort[idx + 2] = 20;
+          } else {
+            rgbaShort[idx] = 14;
+            rgbaShort[idx + 1] = 46;
+            rgbaShort[idx + 2] = 40;
+          }
+        }
+      }
+      const shortBox = detectRrBoxFromRgba(rgbaShort, width, height, 4);
+      expect(shortBox).not.toBeNull();
+      expect(shortBox?.direction).toBe("SHORT");
+      expect(shortBox?.pixelRR).toBeCloseTo(3.0, 1);
+
+      // (c) Reconciles Gemini picking internal FVG pill (27,223.00 -> 1:5.32) against 2.90 pixel R:R
+      const repaired = normalizeExtractedJournalMetrics(
+        {
+          entryTimeET: "09:30 ET",
+          direction: "LONG",
+          entryPrice: 27223,
+          stopPrice: 27182.5,
+          stopPts: 40.5,
+          targetPrice: 27438.5,
+          tpPts: 215.5,
+          rrRatio: 5.32,
+        },
+        longBox
+      );
+      expect(repaired.extractorVersion).toBe(2);
+      expect(repaired.direction).toBe("LONG");
+      expect(repaired.entryPrice).toBeGreaterThan(27245);
+      expect(repaired.entryPrice).toBeLessThan(27252);
+      expect(repaired.stopPts).toBeGreaterThan(64);
+      expect(repaired.stopPts).toBeLessThan(68);
+      expect(repaired.rrRatio).toBeCloseTo(longBox!.pixelRR, 1);
+
+      // (d) Preserves exact Gemini prices when R:R already matches pixel geometry within tolerance
+      const accurate = normalizeExtractedJournalMetrics(
+        {
+          entryTimeET: "09:30 ET",
+          direction: "LONG",
+          entryPrice: 27246.25,
+          stopPrice: 27182.5,
+          targetPrice: 27438.5,
+        },
+        longBox
+      );
+      expect(accurate.entryPrice).toBe(27246.25);
+      expect(accurate.stopPts).toBe(63.75);
+      expect(accurate.tpPts).toBe(192.25);
+      expect(accurate.extractorVersion).toBe(2);
     });
   });
 });

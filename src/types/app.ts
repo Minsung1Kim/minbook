@@ -29,6 +29,7 @@ export interface JournalAiMetrics {
   rawText?: string;
   summary?: string;
   analyzedAt?: string;
+  extractorVersion?: number;
 }
 
 export interface JournalMember {

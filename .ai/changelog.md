@@ -990,3 +990,16 @@ All notable changes and architectural decisions are logged here.
 - **Verification ([scalper_copilot.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/scalper_copilot.test.ts), [revamp_features.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/revamp_features.test.ts)):**
   - Added tests mirroring early `09:30` entries with stops inside unswept pools and `09:30–09:42 ET` Gameplan sweep warnings.
   - `npx tsc --noEmit`, `npm test`, and `npm run build` verified green before push.
+
+## [2026-12-02] - Clear Directional Bias at Market Open (Eliminate False "Choppy" Fallbacks)
+- **Intraday Location & Counter-HTF Alignment ([regime.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/regime.ts), [service.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/service.ts)):**
+  - Stopped `evaluateBiasAndRegime` from falling back to `"CAUTION / CHOP RISK"` whenever intraday structure diverges from the 5-day `htfTrend` or holds 2-of-3 key equilibrium levels (`PDC`, `Session VWAP`, `ON Mid`), reserving `"STAND ASIDE / HIGH VOL"` strictly for true `0x` volatility/macro halts.
+  - Synchronized `bias.verdict` / `bias.confidence` in `getOpenBrief` with `layer2DirectionalScore` when all 4 orthogonal signals have strong alignment and no Layer 1 stand-aside/reversal veto applies.
+- **Layer 2 Tiebreaker & Risk Gate Calibration ([directionalScore.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/directionalScore.ts), [riskGates.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/riskGates.ts), [playbook.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/playbook.ts)):**
+  - Added trapped-inventory directional alignment (flipping `locationScore` bearish when crowded longs trade below both `ON Mid` & `VWAP`, and symmetric for trapped shorts) plus an intraday VWAP/ON Mid/PDC/QQQ tiebreaker in `evaluateLayer2DirectionalScore` so `09:30 ET` opens resolve cleanly to `BULLISH` or `BEARISH` instead of `NEUTRAL`.
+  - Tightened `RANGE COMPRESSION` (`< 18%`) and `PINCH ZONE` / `OPEN-AUCTION / CHOP PINCH` (`< 0.18 * atr15` with neutral Layer 2 score) so normal pre-open consolidation and opening VWAP pullbacks aren't mislabeled as chop.
+- **Hero & Gameplan Trap Direction ([plainEnglishBrief.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/plainEnglishBrief.ts), [playbook.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/market/playbook.ts)):**
+  - Resolved trapped-inventory sessions to their structural liquidation/squeeze direction (`BEARISH` for trapped overnight longs below `ON Mid`, `BULLISH` for trapped overnight shorts above `ON Mid`, still carrying `0.5x` risk sizing) and added an intraday tiebreaker so Hero direction + `Next 1 Hr` / `Next 4 Hr` / `Full Day` predictions give a clear `BULLISH` or `BEARISH` lean at open.
+- **Verification ([revamp_features.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/revamp_features.test.ts)):**
+  - Added opening-bell directional clarity, counter-HTF intraday trend, and trapped-inventory directional unit tests.
+  - `npx tsc --noEmit`: **0 errors**; `npm test`: **20/20 files, 160/160 tests passing**; `npm run build`: **0 errors**.

@@ -144,22 +144,22 @@ export function evaluateLayer1RiskGates(params: EvaluateRiskGatesParams): Layer1
   }
 
   // 4. Volatility-Normalized Compression & Pinch Checks
-  if (metrics.overnightRangeConsumedPercent < 30) {
+  if (metrics.overnightRangeConsumedPercent < 18) {
     sizeMultiplier = Math.min(sizeMultiplier, 0.5) as 1.0 | 0.5 | 0.0;
     targetCapMultipleR = Math.min(targetCapMultipleR, 1.8);
     gateDetails.push(
-      `RANGE COMPRESSION: Overnight consumed only ${metrics.overnightRangeConsumedPercent.toFixed(1)}% of expected move. Elevated opening chop risk.`
+      `TIGHT OVERNIGHT BOX: Overnight consumed only ${metrics.overnightRangeConsumedPercent.toFixed(1)}% of expected move. Let the 09:30–09:42 ET opening sweep break out before sizing up.`
     );
   }
 
-  const pinchThreshold = 0.35 * (metrics.atrOpen15m || metrics.atr15mIntraday || 25);
+  const pinchThreshold = 0.18 * (metrics.atrOpen15m || metrics.atr15mIntraday || 25);
   if (
     Math.abs(currentPrice - metrics.sessionVwap) < pinchThreshold &&
     Math.abs(currentPrice - metrics.pdc) < pinchThreshold * 1.2
   ) {
     targetCapMultipleR = Math.min(targetCapMultipleR, 1.8);
     gateDetails.push(
-      `PINCH ZONE: Price pinched between PDC (${metrics.pdc}) and Session VWAP (${metrics.sessionVwap}) within ${pinchThreshold.toFixed(1)} pts.`
+      `TIGHT EQUILIBRIUM: Price sitting inside a tight band between PDC (${metrics.pdc}) and Session VWAP (${metrics.sessionVwap}) within ${pinchThreshold.toFixed(1)} pts.`
     );
   }
 

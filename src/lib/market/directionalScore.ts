@@ -73,12 +73,14 @@ export function evaluateLayer2DirectionalScore(
   else if (locationPoints <= -2) locationScore = -1;
 
   // Apply conditional reversal-risk veto to location score:
-  // If overnight inventory >= 70% but trading below ON Mid: Long vote is suppressed!
-  // If overnight inventory <= 30% but trading above ON Mid: Short vote is suppressed!
+  // If overnight inventory >= 70% but trading below ON Mid: Long vote is suppressed (and flips bearish if below VWAP too)!
+  // If overnight inventory <= 30% but trading above ON Mid: Short vote is suppressed (and flips bullish if above VWAP too)!
   if (metrics.inventoryPercent >= 70 && currentPrice < metrics.onMid) {
     if (locationScore > 0) locationScore = 0;
+    if (currentPrice < metrics.sessionVwap) locationScore = -1;
   } else if (metrics.inventoryPercent <= 30 && currentPrice > metrics.onMid) {
     if (locationScore < 0) locationScore = 0;
+    if (currentPrice > metrics.sessionVwap) locationScore = 1;
   }
 
   const signalLocation: Layer2DirectionalSignal = {
@@ -194,15 +196,65 @@ export function evaluateLayer2DirectionalScore(
   const signals = [signalLocation, signalSmt, signalMacro, signalFlow];
   const totalScore = signals.reduce((sum, s) => sum + s.score * s.weight, 0);
 
+  const trappedLongsBearish = metrics.inventoryPercent >= 70 && currentPrice < metrics.onMid;
+  const trappedShortsBullish = metrics.inventoryPercent <= 30 && currentPrice > metrics.onMid;
+
+  const intradayVotes =
+    (currentPrice >= metrics.sessionVwap ? 1 : -1) +
+    (currentPrice >= metrics.onMid ? 1 : -1) +
+    (currentPrice >= metrics.pdc ? 1 : -1) +
+    (qqqProxyQuote ? (qqqProxyQuote.changePercent > 0.05 ? 0.5 : qqqProxyQuote.changePercent < -0.05 ? -0.5 : 0) : 0);
+
+  const direction: "BULLISH" | "BEARISH" | "NEUTRAL" =
+    trappedLongsBearish
+      ? "BEARISH"
+      : trappedShortsBullish
+      ? "BULLISH"
+      : totalScore >= 0.25
+      ? "BULLISH"
+      : totalScore <= -0.25
+      ? "BEARISH"
+      : intradayVotes > 0
+      ? "BULLISH"
+      : intradayVotes < 0
+      ? "BEARISH"
+      : currentPrice >= metrics.sessionVwap
+      ? "BULLISH"
+      : "BEARISH";
+
   let verdict: BiasVerdict = "CAUTION / CHOP RISK";
   let confidence: Layer2DirectionalScore["confidence"] = "LOW";
 
-  if (totalScore >= 2.0 && (!reversalVetoActive || locationScore >= 0)) {
+  if (
+    totalScore >= 1.5 &&
+    (!reversalVetoActive || locationScore >= 0 || trappedShortsBullish)
+  ) {
     verdict = "CONTINUATION FAVORED (BULLISH)";
-    confidence = totalScore >= 3.0 ? "HIGH" : "MODERATE";
-  } else if (totalScore <= -2.0 && (!reversalVetoActive || locationScore <= 0)) {
+    confidence = totalScore >= 3.0 ? "HIGH" : totalScore >= 2.0 ? "MODERATE" : "LOW";
+  } else if (
+    totalScore <= -1.5 &&
+    (!reversalVetoActive || locationScore <= 0 || trappedLongsBearish)
+  ) {
     verdict = "CONTINUATION FAVORED (BEARISH)";
-    confidence = totalScore <= -3.0 ? "HIGH" : "MODERATE";
+    confidence = totalScore <= -3.0 ? "HIGH" : totalScore <= -2.0 ? "MODERATE" : "LOW";
+  } else if (
+    !reversalVetoActive &&
+    direction === "BULLISH" &&
+    currentPrice >= metrics.sessionVwap &&
+    currentPrice >= metrics.onMid &&
+    totalScore >= 0.5
+  ) {
+    verdict = "CONTINUATION FAVORED (BULLISH)";
+    confidence = totalScore >= 1.0 ? "MODERATE" : "LOW";
+  } else if (
+    !reversalVetoActive &&
+    direction === "BEARISH" &&
+    currentPrice < metrics.sessionVwap &&
+    currentPrice <= metrics.onMid &&
+    totalScore <= -0.5
+  ) {
+    verdict = "CONTINUATION FAVORED (BEARISH)";
+    confidence = totalScore <= -1.0 ? "MODERATE" : "LOW";
   } else {
     verdict = "CAUTION / CHOP RISK";
     confidence = "LOW";
@@ -212,9 +264,6 @@ export function evaluateLayer2DirectionalScore(
   if (reversalVetoActive && reversalVetoReason) {
     summary += ` Note: ${reversalVetoReason}`;
   }
-
-  const direction: "BULLISH" | "BEARISH" | "NEUTRAL" =
-    totalScore >= 1.0 ? "BULLISH" : totalScore <= -1.0 ? "BEARISH" : "NEUTRAL";
 
   return {
     signals,

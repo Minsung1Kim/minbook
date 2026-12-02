@@ -150,7 +150,7 @@ export function generateTacticalPlaybook(
   const distToOnl = Math.round((currentPrice - onl) * 10) / 10;
 
   const runawayThreshold = 1.75 * atr15;
-  const pinchThreshold = 0.35 * atr15;
+  const pinchThreshold = 0.18 * atr15;
   const stopHuntThreshold = Math.min(2.0 * atr15, 0.25 * straddle);
 
   let archetype: RetraceAnalysis["archetype"] = "OPEN-TEST-DRIVE (HIGH RETRACE PROBABILITY)";
@@ -173,35 +173,49 @@ export function generateTacticalPlaybook(
     expectedPullbackDepthPts = Math.min(18, Math.round(atr15 * 0.5));
     retraceActionAdvice = "Do NOT wait for deep VWAP. Enter on a shallow 8–15 pt pullback to the initial 3-minute candle high or ONH retest.";
   } else if (metrics.inventoryPercent >= 70 && currentPrice < onMid) {
-    // Inventory Flush / Trap
+    // Inventory Flush / Trapped Longs
     archetype = "OPEN-REVERSAL / INVENTORY FLUSH";
     likelihoodTier = "HIGH";
     isRetraceProbable = true;
     retraceType = "DEEP TO VWAP/PDC";
-    verdictHeadline = "OVERNIGHT LONGS TRAPPED — EXPECT EARLY FLUSH INTO PDC";
-    explanation = `Overnight inventory is ${metrics.inventoryPercent}% net long, but price failed to hold the upper quadrant and broke below ON Mid (${onMid}). Trapped overnight longs must liquidate at the open, forcing a flush toward PDC (${pdc}).`;
-    expectedPullbackDepthPts = Math.round(currentPrice - pdc);
-    retraceActionAdvice = `Do NOT buy early! Allow the inventory liquidation flush to exhaust near PDC (${pdc}) before looking for responsive buyers.`;
-  } else if (Math.abs(distToVwap) < pinchThreshold && Math.abs(distToPdc) < pinchThreshold * 1.3) {
-    // Chop Pinch
+    verdictHeadline = "OVERNIGHT LONGS TRAPPED — BEARISH LIQUIDATION LEAN TOWARD PDC";
+    explanation = `Overnight inventory is ${metrics.inventoryPercent}% net long, but price failed to hold the upper quadrant and broke below ON Mid (${onMid}). Trapped overnight longs must liquidate at the open, forcing a flush toward PDC (${pdc}) / ONL (${onl}).`;
+    expectedPullbackDepthPts = Math.round(Math.abs(currentPrice - pdc));
+    retraceActionAdvice = `Do NOT buy early! Favor rallies rejecting below ON Mid (${onMid}) / VWAP (${vwap}) after the opening sweep.`;
+  } else if (metrics.inventoryPercent <= 30 && currentPrice > onMid) {
+    // Inventory Squeeze / Trapped Shorts
+    archetype = "OPEN-REVERSAL / INVENTORY FLUSH";
+    likelihoodTier = "HIGH";
+    isRetraceProbable = true;
+    retraceType = "DEEP TO VWAP/ON-MID";
+    verdictHeadline = "OVERNIGHT SHORTS TRAPPED — BULLISH SQUEEZE LEAN TOWARD ONH";
+    explanation = `Overnight inventory is heavily short (${metrics.inventoryPercent}% above PDC), but price reclaimed ON Mid (${onMid}). Trapped shorts are forced to cover, fueling upside pushes toward ONH (${onh}) / PDH (${pdh}).`;
+    expectedPullbackDepthPts = Math.round(Math.abs(currentPrice - onMid));
+    retraceActionAdvice = `Do NOT short early! Look for dips holding above ON Mid (${onMid}) / VWAP (${vwap}) after the opening sweep.`;
+  } else if (
+    Math.abs(distToVwap) < pinchThreshold &&
+    Math.abs(distToPdc) < pinchThreshold * 1.3 &&
+    Math.abs(totalFactorScore) < 1
+  ) {
+    // Tight Equilibrium Pinch
     archetype = "OPEN-AUCTION / CHOP PINCH";
     likelihoodTier = "LOW";
     isRetraceProbable = false;
     retraceType = "CHOP / TWO-WAY";
-    verdictHeadline = "CHOP PINCH — SHARP TWO-WAY REVERSALS BETWEEN PDC & VWAP";
-    explanation = `Price is pinched within ${Math.abs(distToVwap)} pts of VWAP and ${Math.abs(distToPdc)} pts of PDC (< 0.35x 15m ATR). Neither buyers nor sellers have directional control.`;
+    verdictHeadline = "TIGHT EQUILIBRIUM — WAIT FOR 09:30–09:42 ET BREAKOUT OF PDC / VWAP";
+    explanation = `Price is inside a tight ${Math.abs(distToVwap)} pt band around VWAP and PDC (< 0.18x 15m ATR). Let the opening sweep pick direction above VWAP (${vwap}) or below PDC (${pdc}).`;
     expectedPullbackDepthPts = Math.round(pinchThreshold);
-    retraceActionAdvice = `PATIENCE REQUIRED: Do not trade between ${Math.min(vwap, pdc).toFixed(0)} and ${Math.max(vwap, pdc).toFixed(0)}. Demand a confirmed 15-minute directional expansion before entering today's 1 trade.`;
+    retraceActionAdvice = `Wait for 1m displacement out of the ${Math.min(vwap, pdc).toFixed(0)}–${Math.max(vwap, pdc).toFixed(0)} band, then enter on the retest.`;
   } else {
     // Classic Open-Test-Drive
     archetype = "OPEN-TEST-DRIVE (HIGH RETRACE PROBABILITY)";
-    likelihoodTier = Math.abs(totalFactorScore) >= 3 ? "HIGH" : "MODERATE";
+    likelihoodTier = Math.abs(totalFactorScore) >= 2.5 ? "HIGH" : "MODERATE";
     isRetraceProbable = true;
     retraceType = "DEEP TO VWAP/ON-MID";
     verdictHeadline = "HIGH RETRACE PROBABILITY — CLASSIC OPEN-TEST-DRIVE SETUP";
-    explanation = `Market structure is holding cleanly above PDC (${pdc}). Opening inside upper Globex quadrant favors an initial 9:34–9:45 AM test of VWAP (${vwap}) / ON Mid (${onMid}) followed by strong HTF continuation toward ONH (${onh}) and PDH (${pdh}).`;
+    explanation = `Market structure around PDC (${pdc}) and VWAP (${vwap}) favors an opening test of equilibrium (${onMid}) followed by directional continuation.`;
     expectedPullbackDepthPts = Math.round(Math.abs(currentPrice - Math.min(vwap, onMid)));
-    retraceActionAdvice = `Set alerts for ${Math.min(vwap, onMid).toFixed(1)} – ${Math.max(vwap, onMid).toFixed(1)}. Wait for the 9:30 AM opening two-way swings to settle, then enter on confirmed retrace absorption.`;
+    retraceActionAdvice = `Set alerts for ${Math.min(vwap, onMid).toFixed(1)} – ${Math.max(vwap, onMid).toFixed(1)}. Wait for the 09:30–09:42 ET sweep and enter on 1m reclaim/rejection.`;
   }
 
   // Phase-Aware Adjustments to Retrace Analysis
@@ -232,33 +246,55 @@ export function generateTacticalPlaybook(
   };
 
   // 6. Synthesize Trader's 5 Core Answers
-  const isBull = (bias.verdict.includes("BULLISH") || layer2.direction === "BULLISH") && layer1.allowTrading && !layer1.reversalVetoActive;
-  const isBear = (bias.verdict.includes("BEARISH") || layer2.direction === "BEARISH") && layer1.allowTrading && !layer1.reversalVetoActive;
+  const trappedLongsBearish = metrics.inventoryPercent >= 70 && currentPrice < onMid;
+  const trappedShortsBullish = metrics.inventoryPercent <= 30 && currentPrice > onMid;
+  const intradayLeanBull =
+    currentPrice >= vwap && currentPrice >= onMid
+      ? true
+      : currentPrice < vwap && currentPrice < onMid
+      ? false
+      : totalFactorScore > 0 || (totalFactorScore === 0 && currentPrice >= vwap);
+
+  const isBull =
+    layer1.allowTrading &&
+    (trappedShortsBullish ||
+      (!layer1.reversalVetoActive &&
+        (bias.verdict.includes("BULLISH") || layer2.direction === "BULLISH" || intradayLeanBull)));
+  const isBear =
+    layer1.allowTrading &&
+    (trappedLongsBearish ||
+      (!layer1.reversalVetoActive &&
+        !isBull &&
+        (bias.verdict.includes("BEARISH") || layer2.direction === "BEARISH" || !intradayLeanBull)));
 
   // A. Direction / Bias
   const biasDirection: Trader5Answers["biasDirection"] = !layer1.allowTrading
     ? "CHOP / NEUTRAL"
-    : layer1.reversalVetoActive
-    ? "CHOP / NEUTRAL"
+    : trappedLongsBearish
+    ? "BEARISH CONTINUATION"
+    : trappedShortsBullish
+    ? "BULLISH CONTINUATION"
     : isBull
     ? "BULLISH CONTINUATION"
     : isBear
     ? "BEARISH CONTINUATION"
-    : "CHOP / NEUTRAL";
+    : intradayLeanBull
+    ? "BULLISH CONTINUATION"
+    : "BEARISH CONTINUATION";
   const biasConfidence: Trader5Answers["biasConfidence"] = !layer1.allowTrading
     ? "HIGH"
     : layer1.reversalVetoActive
-    ? "LOW"
+    ? "MODERATE"
     : bias.confidence;
   const biasReason = !layer1.allowTrading
     ? (layer1.activeVetoes[0] || "Layer 1 Risk Gate active: Stand aside.")
-    : layer1.reversalVetoActive
-    ? (layer1.reversalVetoReason || "Overnight inventory trapped offside. Stand aside from chasing opening breakout.")
+    : trappedLongsBearish
+    ? `Overnight longs trapped offside below ON Mid (${onMid}) — favor bearish flush toward PDC (${pdc}) / ONL (${onl}) with 0.5x size.`
+    : trappedShortsBullish
+    ? `Overnight shorts trapped offside above ON Mid (${onMid}) — favor bullish squeeze toward ONH (${onh}) / PDH (${pdh}) with 0.5x size.`
     : isBull
-    ? `Price is trading above Prior Day Close (${pdc}) and Session VWAP (${vwap}) with positive Layer 2 directional score (+${totalFactorScore}).`
-    : isBear
-    ? `Price is trading below Prior Day Close (${pdc}) and Session VWAP (${vwap}) with negative Layer 2 directional score (${totalFactorScore}).`
-    : `Price is compressed near Prior Day Close (${pdc}) or signals are neutral (score ${totalFactorScore}).`;
+    ? `Price leans bullish relative to VWAP (${vwap}) / ON Mid (${onMid}) (Layer 2 score ${totalFactorScore >= 0 ? "+" : ""}${totalFactorScore.toFixed(1)}).`
+    : `Price leans bearish relative to VWAP (${vwap}) / ON Mid (${onMid}) (Layer 2 score ${totalFactorScore >= 0 ? "+" : ""}${totalFactorScore.toFixed(1)}).`;
 
   // B. Stop Hunt Likelihood (Simple ICT Liquidity Sweep Architecture)
   let stopHuntProbability: Trader5Answers["stopHuntProbability"];

@@ -153,27 +153,43 @@ export function evaluateBiasAndRegime(
     regimeRiskMultiplier = 0.0;
     confidence = "HIGH";
     summary = "High-impact macro catalyst or severe volatility backwardation active. Capital preservation priority. Stand aside.";
-  } else if (layer1.reversalVetoActive) {
-    verdict = "CAUTION / CHOP RISK";
-    confidence = "LOW";
-    summary = layer1.reversalVetoReason || "Overnight inventory trapped offside. Stand aside from chasing opening breakout.";
-  } else if (isAbovePdc && isAboveVwap && isAboveOnMid && htfTrend !== "BEARISH" && chopRisk !== "SEVERE") {
-    verdict = "CONTINUATION FAVORED (BULLISH)";
-    confidence = overnightAtrRatio >= 0.45 && !layer1.volatilityState.isNegativeVrp ? "HIGH" : "MODERATE";
-    summary = `Bullish continuation favored. Look for a patient pullback into the ${metrics.onMid} - ${metrics.sessionVwap} zone. Invalidation below ${metrics.onl > metrics.pdc ? metrics.pdc : metrics.onl}. Target PDH (${metrics.pdh}) / ONH (${metrics.onh}).`;
-  } else if (!isAbovePdc && !isAboveVwap && !isAboveOnMid && htfTrend !== "BULLISH" && chopRisk !== "SEVERE") {
-    verdict = "CONTINUATION FAVORED (BEARISH)";
-    confidence = overnightAtrRatio >= 0.45 && !layer1.volatilityState.isNegativeVrp ? "HIGH" : "MODERATE";
-    summary = `Bearish continuation favored. Look for a pullback rally into VWAP (${metrics.sessionVwap}) or PDC (${metrics.pdc}) to stall. Target ONL (${metrics.onl}) / PDL (${metrics.pdl}).`;
   } else if (chopRisk === "SEVERE") {
     verdict = "STAND ASIDE / HIGH VOL";
     regimeRiskMultiplier = 0.0;
     confidence = "HIGH";
     summary = "High risk of sharp two-way reversals (stop-runs on both sides). Market structure conflicting with backwardation or high tail-risk volatility surface. Capital preservation priority.";
-  } else {
+  } else if (layer1.reversalVetoActive) {
     verdict = "CAUTION / CHOP RISK";
     confidence = "LOW";
-    summary = "Mixed signals: Overnight inventory, price location, or macro indicators conflict. Demand clear wick rejection before entering.";
+    summary = layer1.reversalVetoReason || "Overnight inventory trapped offside. Wait for opening sweep flush before entering.";
+  } else if (isAbovePdc && isAboveVwap && isAboveOnMid && htfTrend !== "BEARISH") {
+    verdict = "CONTINUATION FAVORED (BULLISH)";
+    confidence = overnightAtrRatio >= 0.45 && !layer1.volatilityState.isNegativeVrp ? "HIGH" : "MODERATE";
+    summary = `Bullish continuation favored. Look for a patient pullback into the ${metrics.onMid} - ${metrics.sessionVwap} zone. Invalidation below ${metrics.onl > metrics.pdc ? metrics.pdc : metrics.onl}. Target PDH (${metrics.pdh}) / ONH (${metrics.onh}).`;
+  } else if (!isAbovePdc && !isAboveVwap && !isAboveOnMid && htfTrend !== "BULLISH") {
+    verdict = "CONTINUATION FAVORED (BEARISH)";
+    confidence = overnightAtrRatio >= 0.45 && !layer1.volatilityState.isNegativeVrp ? "HIGH" : "MODERATE";
+    summary = `Bearish continuation favored. Look for a pullback rally into VWAP (${metrics.sessionVwap}) or PDC (${metrics.pdc}) to stall. Target ONL (${metrics.onl}) / PDL (${metrics.pdl}).`;
+  } else if (isAbovePdc && isAboveVwap && isAboveOnMid) {
+    verdict = "CONTINUATION FAVORED (BULLISH)";
+    confidence = "MODERATE";
+    summary = `Intraday buyers control all key levels above PDC (${metrics.pdc}), VWAP (${metrics.sessionVwap}), and ON Mid (${metrics.onMid}) despite ${htfTrend} 5D trend. Favor dips holding VWAP toward ONH (${metrics.onh}).`;
+  } else if (!isAbovePdc && !isAboveVwap && !isAboveOnMid) {
+    verdict = "CONTINUATION FAVORED (BEARISH)";
+    confidence = "MODERATE";
+    summary = `Intraday sellers control all key levels below PDC (${metrics.pdc}), VWAP (${metrics.sessionVwap}), and ON Mid (${metrics.onMid}) despite ${htfTrend} 5D trend. Favor bounces stalling below VWAP toward ONL (${metrics.onl}).`;
+  } else {
+    const bullLevelVotes =
+      (isAboveVwap ? 1 : 0) + (isAboveOnMid ? 1 : 0) + (isAbovePdc ? 1 : 0);
+    if (bullLevelVotes >= 2) {
+      verdict = "CONTINUATION FAVORED (BULLISH)";
+      confidence = isAboveVwap && isAboveOnMid ? "MODERATE" : "LOW";
+      summary = `Lean Bullish intraday: price holds above ${isAboveVwap ? `Session VWAP (${metrics.sessionVwap})` : `ON Mid (${metrics.onMid})`} (${bullLevelVotes}/3 key levels). Look for sweep-reclaim entries above VWAP toward ONH (${metrics.onh}).`;
+    } else {
+      verdict = "CONTINUATION FAVORED (BEARISH)";
+      confidence = !isAboveVwap && !isAboveOnMid ? "MODERATE" : "LOW";
+      summary = `Lean Bearish intraday: price holds below ${!isAboveVwap ? `Session VWAP (${metrics.sessionVwap})` : `ON Mid (${metrics.onMid})`} (${3 - bullLevelVotes}/3 key levels bearish). Look for failed bounces under VWAP toward ONL (${metrics.onl}).`;
+    }
   }
 
   // 9. Ideal Retrace Zone

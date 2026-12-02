@@ -2,6 +2,9 @@ import { describe, it, expect } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { parsePnlFromText } from "../lib/journal/pnlOverlayReader";
 import { buildPlainEnglishBrief } from "../lib/market/plainEnglishBrief";
+import { evaluateBiasAndRegime } from "../lib/market/regime";
+import { evaluateLayer2DirectionalScore } from "../lib/market/directionalScore";
+import { generateTacticalPlaybook } from "../lib/market/playbook";
 import { getCMESessionInfo } from "../lib/market/sessionClock";
 import { getUpcomingSessionNews } from "../lib/market/economicCalendar";
 import {
@@ -525,6 +528,70 @@ describe("Revamped MinBook Features & Audit Integrity", () => {
       expect(londonOut.gameplan.activeSession).toBe("LONDON");
       expect(londonOut.gameplan.stopHunt.detail).toContain("London session");
       expect(londonOut.gameplan.keyTips[0].value).toContain("London Session live");
+    });
+
+    it("resolves clear intraday directional bias at the open without defaulting to chop", () => {
+      const openTime = new Date("2026-11-24T09:31:00-05:00");
+      const openSession = getCMESessionInfo(openTime);
+
+      // (a) Intraday bearish breakdown below PDC, VWAP, and ON Mid on a bullish 5D HTF trend
+      const bearMetrics = {
+        ...baseSampleBrief.sessionMetrics,
+        htfImpulseDirection: "BULLISH" as const,
+        pdc: 27540,
+        pdMid: 27480,
+        onMid: 27389,
+        sessionVwap: 27377,
+        onh: 27510,
+        onl: 27290,
+        inventoryPercent: 52,
+      };
+      const bearSpot = 27341;
+      const bearBias = evaluateBiasAndRegime(bearSpot, bearMetrics);
+      expect(bearBias.verdict).toBe("CONTINUATION FAVORED (BEARISH)");
+
+      // (b) Trapped overnight longs below ON Mid should resolve plain-English & gameplan direction to BEARISH
+      const trappedLongMetrics = {
+        ...baseSampleBrief.sessionMetrics,
+        inventoryPercent: 85,
+        onMid: 26300,
+        sessionVwap: 26290,
+        pdc: 26280,
+      };
+      const trappedBias = evaluateBiasAndRegime(26250, trappedLongMetrics);
+      const trappedPlan = generateTacticalPlaybook(26250, trappedLongMetrics, trappedBias, {
+        sessionInfo: openSession,
+      });
+      expect(trappedPlan.trader5Answers.biasDirection).toBe("BEARISH CONTINUATION");
+      const trappedPlain = buildPlainEnglishBrief(
+        {
+          ...baseSampleBrief,
+          quote: { ...baseSampleBrief.quote, price: 26250 },
+          sessionMetrics: trappedLongMetrics,
+          bias: trappedBias,
+          tacticalPlan: trappedPlan,
+          sessionInfo: openSession,
+        },
+        openTime
+      );
+      expect(trappedPlain.direction).toBe("BEARISH");
+      expect(trappedPlain.verdictTitle).toContain("Lean Bearish");
+      expect(trappedPlain.horizonPredictions.every((h) => h.bias === "BEARISH")).toBe(true);
+
+      // (c) Opening-bell tiebreaker when signals split gently (totalScore near 0 / ±1)
+      const splitScore = evaluateLayer2DirectionalScore({
+        currentPrice: 26305,
+        metrics: {
+          ...baseSampleBrief.sessionMetrics,
+          sessionVwap: 26280,
+          onMid: 26275,
+          pdc: 26320,
+          inventoryPercent: 52,
+        },
+        htfTrend: "BULLISH",
+      });
+      expect(splitScore.direction).toBe("BULLISH");
+      expect(splitScore.verdict).toBe("CONTINUATION FAVORED (BULLISH)");
     });
   });
 });

@@ -208,16 +208,45 @@ export function buildPlainEnglishBrief(
   const etNow = getETParts(sessionInfo.nowET ? new Date(sessionInfo.nowET) : new Date());
   const etTotalMins = etNow.hour * 60 + etNow.minute;
 
-  // 1. Determine Direction
+  // 1. Determine Clear Directional Lean (never leave open/intraday ambiguous unless halted 0x)
+  const trappedLongsBearish =
+    Boolean(layer1?.reversalVetoActive) && metrics.inventoryPercent >= 70 && spot < metrics.onMid;
+  const trappedShortsBullish =
+    Boolean(layer1?.reversalVetoActive) && metrics.inventoryPercent <= 30 && spot > metrics.onMid;
+
+  const isTradeHalted = bias.verdict === "STAND ASIDE / HIGH VOL" || layer1?.allowTrading === false;
+
   let direction: BiasDirectionLabel = "NO CLEAR EDGE";
-  if (bias.verdict.includes("BULLISH")) {
-    direction = "BULLISH";
-  } else if (bias.verdict.includes("BEARISH")) {
-    direction = "BEARISH";
-  } else if (layer2?.direction === "BULLISH" && layer1?.allowTrading && !layer1?.reversalVetoActive) {
-    direction = "BULLISH";
-  } else if (layer2?.direction === "BEARISH" && layer1?.allowTrading && !layer1?.reversalVetoActive) {
-    direction = "BEARISH";
+  if (!isTradeHalted) {
+    if (trappedLongsBearish) {
+      direction = "BEARISH";
+    } else if (trappedShortsBullish) {
+      direction = "BULLISH";
+    } else if (bias.verdict.includes("BULLISH")) {
+      direction = "BULLISH";
+    } else if (bias.verdict.includes("BEARISH")) {
+      direction = "BEARISH";
+    } else if (layer2?.direction === "BULLISH") {
+      direction = "BULLISH";
+    } else if (layer2?.direction === "BEARISH") {
+      direction = "BEARISH";
+    } else {
+      // Intraday structure & proxy tiebreaker when signals split at the open
+      const bullVotes =
+        (spot >= metrics.sessionVwap ? 1 : -1) +
+        (spot >= metrics.onMid ? 1 : -1) +
+        (spot >= metrics.pdc ? 1 : -1) +
+        (plan.qqqLiveProxy
+          ? plan.qqqLiveProxy.changePercent > 0.05
+            ? 0.5
+            : plan.qqqLiveProxy.changePercent < -0.05
+            ? -0.5
+            : 0
+          : 0);
+      if (bullVotes > 0) direction = "BULLISH";
+      else if (bullVotes < 0) direction = "BEARISH";
+      else direction = spot >= metrics.sessionVwap ? "BULLISH" : "BEARISH";
+    }
   }
 
   // 2. Plain-English Risk Reason (never contradicts 0x vs 0.5x)
@@ -255,15 +284,21 @@ export function buildPlainEnglishBrief(
   let verdictTitle = "No Clear Bias — Wait for Direction";
   let verdictSubtitle = "Quant signals are split right now. Wait for price to clearly pick a side before trading.";
 
-  if (bias.verdict === "STAND ASIDE / HIGH VOL") {
+  if (isTradeHalted) {
     verdictTitle = "Do Not Trade — Sharp Two-Way Swings";
     verdictSubtitle = `${plainRiskReason} Best move is to stay flat.`;
-  } else if (layer1?.reversalVetoActive) {
+  } else if (trappedLongsBearish) {
     verdictTitle =
       activeSession === "ASIA"
-        ? "Be Careful — Early Session Crowd Is Trapped"
-        : "Be Careful — Overnight Crowd Is Trapped";
-    verdictSubtitle = plainRiskReason;
+        ? "Lean Bearish — Early Longs Trapped Offside"
+        : "Lean Bearish — Overnight Longs Trapped Offside";
+    verdictSubtitle = `${plainRiskReason} Favor rallies stalling under ON Mid (${metrics.onMid.toFixed(1)}) or VWAP (${metrics.sessionVwap.toFixed(1)}) after the sweep.`;
+  } else if (trappedShortsBullish) {
+    verdictTitle =
+      activeSession === "ASIA"
+        ? "Lean Bullish — Early Shorts Trapped Offside"
+        : "Lean Bullish — Overnight Shorts Trapped Offside";
+    verdictSubtitle = `${plainRiskReason} Favor dips holding above ON Mid (${metrics.onMid.toFixed(1)}) or VWAP (${metrics.sessionVwap.toFixed(1)}) after the sweep.`;
   } else if (direction === "BULLISH") {
     verdictTitle = "Lean Bullish — Look for Dips to Bounce";
     const aboveVwap = spot >= metrics.sessionVwap;
@@ -283,7 +318,7 @@ export function buildPlainEnglishBrief(
         ? `Price is below Session VWAP (${metrics.sessionVwap.toFixed(1)}) and Yesterday's Close (${metrics.pdc.toFixed(1)}) with sellers in control.`
         : belowPdc
         ? `Price remains below Yesterday's Close (${metrics.pdc.toFixed(1)}) with bearish flow pressure near VWAP (${metrics.sessionVwap.toFixed(1)}).`
-        : `Sellers hold the edge on momentum/macro flow while price tests Session VWAP (${metrics.sessionVwap.toFixed(1)}).`;
+        : `Sellers hold the edge below Session VWAP (${metrics.sessionVwap.toFixed(1)}) / ON Mid (${metrics.onMid.toFixed(1)}); let bounces stall before shorting.`;
   }
 
   // 4. Honest, Easy-to-Read Signal Tally
@@ -292,9 +327,13 @@ export function buildPlainEnglishBrief(
 
   const scoreSummary =
     direction === "BULLISH"
-      ? `${bullCount} of 4 Signals Bullish`
+      ? bullCount > 0
+        ? `${bullCount} of 4 Signals Bullish`
+        : `Above VWAP / ON Mid (Bullish Lean)`
       : direction === "BEARISH"
-      ? `${bearCount} of 4 Signals Bearish`
+      ? bearCount > 0
+        ? `${bearCount} of 4 Signals Bearish`
+        : `Below VWAP / ON Mid (Bearish Lean)`
       : bullCount === 0 && bearCount === 0
       ? "All 4 Signals Neutral"
       : `Signals Split (${bullCount} Bull, ${bearCount} Bear)`;
@@ -417,7 +456,7 @@ export function buildPlainEnglishBrief(
       headline: vol.isNegativeVrp
         ? "Market is moving faster than options priced — expect sharper wicks"
         : vol.termRatio > 1.0
-        ? "Short-term fear higher than 3-month (Backwardation) — choppy"
+        ? "Short-term fear higher than 3-month (Backwardation) — wider swings"
         : "Normal volatility pricing — cleaner respect of key levels",
       mathDetail: `VXN ${vol.vxn.toFixed(1)}% vs 20d Realized ${vol.realizedVolYZ20d.toFixed(1)}% (Ratio ${vrpRatio.toFixed(2)}) · Daily Expected Move: ±${metrics.expectedMoveStraddle.toFixed(0)} pts (1-SD: ±${metrics.expectedMove1SD.toFixed(0)} pts)`
     });
@@ -851,7 +890,7 @@ export function buildPlainEnglishBrief(
 
   const sizeTip =
     sizeMultiplier === 0
-      ? { label: "Risk Rule", value: "Stay flat (0x) — choppy / high-risk session.", tone: "rose" as const }
+      ? { label: "Risk Rule", value: "Stay flat (0x) — severe volatility or news halt active.", tone: "rose" as const }
       : sizeMultiplier === 0.5
       ? { label: "Risk Rule", value: "Use 0.5x half size and demand A+ sweep/reclaim confirmation.", tone: "amber" as const }
       : { label: "Risk Rule", value: "Standard 1.0x size — honor your stop loss and avoid forcing mid-range entries.", tone: "emerald" as const };

@@ -147,6 +147,21 @@ export async function getOpenBrief(options?: {
     keyLevels
   });
 
+  // Synchronize top-level bias verdict when all 4 Layer 2 directional signals carry strong conviction
+  // and no Layer 1 stand-aside/reversal veto overrides it.
+  const layer2Score = tacticalPlan.layer2DirectionalScore;
+  if (
+    layer2Score &&
+    bias.layer1RiskGates?.allowTrading !== false &&
+    !bias.layer1RiskGates?.reversalVetoActive &&
+    bias.chopRisk !== "SEVERE" &&
+    Math.abs(layer2Score.totalScore) >= 2.0 &&
+    layer2Score.verdict !== "CAUTION / CHOP RISK"
+  ) {
+    bias.verdict = layer2Score.verdict;
+    bias.confidence = layer2Score.confidence;
+  }
+
   const ttlSeconds = parseInt(process.env.CACHE_TTL_SECONDS || "5", 10);
   const cacheExpiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
 

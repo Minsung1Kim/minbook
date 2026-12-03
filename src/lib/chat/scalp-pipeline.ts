@@ -84,40 +84,110 @@ export function isConversationalAssistantQuery(
 }
 
 /**
- * Detects upstream HTTP 429 / rate-limit / quota exhaustion errors.
+ * Recursively collects messages and HTTP status codes across RetryError / APICallError wrappers.
+ */
+function collectErrorDetails(err: unknown): { combinedMsg: string; statusCodes: number[] } {
+  const msgs: string[] = [];
+  const statusCodes: number[] = [];
+  const visited = new Set<unknown>();
+
+  const walk = (node: unknown) => {
+    if (!node || visited.has(node)) return;
+    visited.add(node);
+
+    if (typeof node === "string") {
+      msgs.push(node);
+      return;
+    }
+
+    if (node instanceof Error) {
+      if (node.message) msgs.push(node.message);
+      const anyNode = node as unknown as Record<string, unknown>;
+      if (typeof anyNode.statusCode === "number") statusCodes.push(anyNode.statusCode);
+      if (typeof anyNode.status === "number") statusCodes.push(anyNode.status);
+      if (anyNode.lastError) walk(anyNode.lastError);
+      if (anyNode.cause) walk(anyNode.cause);
+      if (Array.isArray(anyNode.errors)) {
+        for (const sub of anyNode.errors) walk(sub);
+      }
+      return;
+    }
+
+    if (typeof node === "object") {
+      const obj = node as Record<string, unknown>;
+      if (typeof obj.message === "string") msgs.push(obj.message);
+      if (typeof obj.statusCode === "number") statusCodes.push(obj.statusCode);
+      if (typeof obj.status === "number") statusCodes.push(obj.status);
+      if (obj.lastError) walk(obj.lastError);
+      if (obj.cause) walk(obj.cause);
+      return;
+    }
+
+    msgs.push(String(node));
+  };
+
+  walk(err);
+  return {
+    combinedMsg: msgs.join(" | ").toLowerCase(),
+    statusCodes,
+  };
+}
+
+/**
+ * Detects upstream HTTP 429 / rate-limit / quota exhaustion / temporary capacity errors.
  */
 export function isRateLimitError(err: unknown): boolean {
-  const msg = (err instanceof Error ? err.message : String(err || "")).toLowerCase();
+  const { combinedMsg, statusCodes } = collectErrorDetails(err);
   return (
-    msg.includes("429") ||
-    msg.includes("quota") ||
-    msg.includes("rate limit") ||
-    msg.includes("resource_exhausted") ||
-    msg.includes("too many requests")
+    statusCodes.includes(429) ||
+    combinedMsg.includes("429") ||
+    combinedMsg.includes("quota") ||
+    combinedMsg.includes("rate limit") ||
+    combinedMsg.includes("resource_exhausted") ||
+    combinedMsg.includes("too many requests") ||
+    combinedMsg.includes("high demand") ||
+    combinedMsg.includes("spikes in demand")
   );
 }
 
 /**
- * Detects any model-level failure that should fall back to the next model or deterministic engine
- * (rate limits, deprecated/unavailable model IDs, 404/503, model-specific invalid arguments) — excluding invalid API keys.
+ * Detects any model-level or transient upstream failure that should fall back to the next model
+ * or deterministic engine (rate limits, high demand spikes, 404/500/502/503/504, deprecated models,
+ * model-specific invalid arguments) — excluding invalid API keys.
  */
 export function isModelFallbackEligibleError(err: unknown): boolean {
-  const msg = (err instanceof Error ? err.message : String(err || "")).toLowerCase();
-  if (msg.includes("api_key_invalid") || msg.includes("api key not valid")) {
+  const { combinedMsg, statusCodes } = collectErrorDetails(err);
+  if (
+    combinedMsg.includes("api_key_invalid") ||
+    combinedMsg.includes("api key not valid")
+  ) {
     return false;
   }
   return (
-    isRateLimitError(msg) ||
-    msg.includes("no longer available") ||
-    msg.includes("not found") ||
-    msg.includes("deprecated") ||
-    msg.includes("unsupported") ||
-    msg.includes("not supported") ||
-    msg.includes("invalid argument") ||
-    msg.includes("404") ||
-    msg.includes("503") ||
-    msg.includes("overloaded") ||
-    msg.includes("unavailable")
+    isRateLimitError(err) ||
+    statusCodes.some((s) => s === 404 || s === 408 || s === 429 || s >= 500) ||
+    combinedMsg.includes("high demand") ||
+    combinedMsg.includes("spikes in demand") ||
+    combinedMsg.includes("try again later") ||
+    combinedMsg.includes("temporarily") ||
+    combinedMsg.includes("capacity") ||
+    combinedMsg.includes("no longer available") ||
+    combinedMsg.includes("not found") ||
+    combinedMsg.includes("deprecated") ||
+    combinedMsg.includes("unsupported") ||
+    combinedMsg.includes("not supported") ||
+    combinedMsg.includes("invalid argument") ||
+    combinedMsg.includes("failed after") ||
+    combinedMsg.includes("internal error") ||
+    combinedMsg.includes("timed out") ||
+    combinedMsg.includes("timeout") ||
+    combinedMsg.includes("404") ||
+    combinedMsg.includes("500") ||
+    combinedMsg.includes("502") ||
+    combinedMsg.includes("503") ||
+    combinedMsg.includes("504") ||
+    combinedMsg.includes("overloaded") ||
+    combinedMsg.includes("unavailable")
   );
 }
 
@@ -211,6 +281,7 @@ Also populate:
   const runExtract = async (modelId: string) =>
     generateObject({
       model: google(modelId),
+      maxRetries: 0,
       schema: jsonSchema<ExtractedChartState>({
         type: "object",
         properties: {
@@ -763,6 +834,7 @@ HOW TO RESPOND:
 
   return streamText({
     model: google(modelToUse),
+    maxRetries: 0,
     instructions: breakdownInstructions,
     messages: params.messages,
     maxOutputTokens: 1400,

@@ -668,6 +668,18 @@ describe("Scalper Co-Pilot Verification Gate", () => {
       expect(
         isModelFallbackEligibleError(new Error("Request contains an invalid argument."))
       ).toBe(true);
+      expect(
+        isModelFallbackEligibleError(
+          new Error(
+            "Failed after 3 attempts. Last error: AI_APICallError: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+          )
+        )
+      ).toBe(true);
+      expect(
+        isModelFallbackEligibleError(
+          Object.assign(new Error("Request failed"), { statusCode: 503 })
+        )
+      ).toBe(true);
 
       const tinyPng =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";

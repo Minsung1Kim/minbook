@@ -1070,4 +1070,13 @@ All notable changes and architectural decisions are logged here.
 - **Removed Audit Nav Item ([Header.tsx](file:///Users/minsung/Documents/GitHub/minbook/src/components/Header.tsx)):**
   - Removed the `Audit` (`/performance`) tab from both the desktop top navbar (`4-Tab Nav`: `Brief`, `Chat`, `P&L Journal`, `News Calendar`) and the mobile bottom navigation bar (plus unused `Target` icon import). Kept `/performance` and `/api/calibration/*` intact so no existing audit lookups or routes break.
 - **Verification:**
-  - `npx tsc --noEmit` (exit 0), `npx vitest run --maxWorkers=2` (`20/20` files, `162/162` tests passed), and `npm run build` (exit 0).
+  - `npx tsc --noEmit` (exit 0), `npx vitest run --maxWorkers=2` (`20/20` test files, `162/162` tests passed), and `npm run build` (exit 0).
+
+## [2026-12-03] - Fix AI Chat Crash on Gemini High-Demand / 503 Spikes
+- **Root Cause Fixed ([scalp-pipeline.ts](file:///Users/minsung/Documents/GitHub/minbook/src/lib/chat/scalp-pipeline.ts), [types/chat.ts](file:///Users/minsung/Documents/GitHub/minbook/src/types/chat.ts), [api/chat/route.ts](file:///Users/minsung/Documents/GitHub/minbook/src/app/api/chat/route.ts)):**
+  - Google's Gemini API returned HTTP 503 (`"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."`) wrapped inside AI SDK's `"Failed after 3 attempts"` `RetryError`, which `isModelFallbackEligibleError` did not match—causing `/api/chat` to abort instead of falling back to healthy models or the deterministic MinBook quant engine.
+  - Updated `CHAT_MODEL_ID` to `"gemini-2.5-flash"` and `CHAT_FALLBACK_MODELS` to `["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.0-flash", "gemini-3.5-flash-lite"]`.
+  - Updated `collectErrorDetails`, `isRateLimitError`, and `isModelFallbackEligibleError` to unwrap nested `RetryError`/`lastError`/`cause`/HTTP status codes and catch `"high demand"`, `"spikes in demand"`, `"try again later"`, `"temporarily"`, `"capacity"`, `"failed after"`, and `5xx`/`404`/`429` status codes (keeping `API_KEY_INVALID` non-fallback).
+  - Set `maxRetries: 0` on `generateObject` / `streamText` calls so the outer model fallback chain switches immediately without wasting time retrying an overloaded model 3 times.
+- **Verification ([scalper_copilot.test.ts](file:///Users/minsung/Documents/GitHub/minbook/src/__tests__/scalper_copilot.test.ts)):**
+  - Added regression assertions for the `"Failed after 3 attempts ... experiencing high demand"` error and `statusCode: 503`; verified `npx tsc --noEmit`, `npx vitest run --maxWorkers=2` (`20/20` files, `162/162` tests passed), and `npm run build` all exited 0.

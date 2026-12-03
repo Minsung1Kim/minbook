@@ -457,6 +457,7 @@ export async function POST(request: NextRequest) {
     const runTextModel = (modelId: string) =>
       streamText({
         model: google(modelId),
+        maxRetries: 0,
         instructions: `${systemPrompt}\n\nAssistant Directive: Answer the trader's exact question directly, naturally, and concisely in plain English like an experienced trading partner. Never output a numbered 1-2-3-4-5 card, never parrot raw enum codes or quant jargon, put backticks around exact prices/levels, and use short headings or bullets only where they make the answer easier to scan.`,
         messages: modelMessages,
         stopWhen: isStepCount(4),
